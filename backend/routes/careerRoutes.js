@@ -1,5 +1,6 @@
 import express from "express";
 import protect, { adminOnly } from "../middleware/authMiddleware.js";
+import { createRateLimiter } from "../utils/rateLimit.js";
 import {
   submitApplication,
   getApplications,
@@ -9,9 +10,15 @@ import {
 } from "../controllers/careerController.js";
 
 const router = express.Router();
+const careerLimit = createRateLimiter({
+  name: "career_submit",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many applications submitted. Please try again later.",
+});
 
 // Public
-router.post("/", submitApplication);
+router.post("/", careerLimit, submitApplication);
 
 // Admin protected
 router.get("/", protect, adminOnly, getApplications);

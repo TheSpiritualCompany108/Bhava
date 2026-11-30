@@ -149,8 +149,8 @@ export const resetPassword = async (req, res) => {
     if (!EMAIL_RE.test(email) || !/^[a-f0-9]{48}$/.test(resetToken)) {
       return res.status(400).json({ success: false, expired: true, message: "Please verify the code from your email first." });
     }
-    if (password.length < 6 || password.length > 100) {
-      return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+    if (password.length < 6 || password.length > 72) {
+      return res.status(400).json({ success: false, message: "Password must be between 6 and 72 characters." });
     }
     if (ipLimited(`rp:${req.ip}`, 30, 10 * 60 * 1000)) {
       return res.status(429).json({ success: false, message: "Too many attempts. Please try again in a few minutes." });
@@ -163,9 +163,10 @@ export const resetPassword = async (req, res) => {
     const real = Buffer.from(rec.resetTokenHash, "hex");
     if (given.length !== real.length || !crypto.timingSafeEqual(given, real)) return res.status(400).json(expired);
 
-    const user = await User.findOne({ email }).select("+password");
+    const user = await User.findOne({ email }).select("+password +tokenVersion");
     if (!user || !user.password) return res.status(400).json(expired);
     user.password = password; // hashed by the model's pre-save hook
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // revoke prior JWTs
     await user.save();
     rec.resetTokenHash = ""; // single use
     rec.resetTokenExpiresAt = null;

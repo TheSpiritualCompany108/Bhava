@@ -76,6 +76,9 @@ export const getSection = async (req, res, next) => {
 export const upsertSection = async (req, res, next) => {
   try {
     const { key } = req.params;
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(String(key || ""))) {
+      return res.status(400).json({ success: false, message: "Invalid section key" });
+    }
     let data = {};
     if (typeof req.body.data === "string") {
       try {

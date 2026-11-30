@@ -14,7 +14,7 @@ export const upsertMantraAudio = async (req, res, next) => {
     // audio file, just the theme/mantra/note text, or any combination,
     // without clobbering fields it didn't touch.
     const update = {};
-    if (req.file) update.audioUrl = await uploadToBlob(req.file, "mantra-audio");
+    if (req.file) update.audioUrl = await uploadToBlob(req.file, "mantra-audio", { kind: "audio" });
     if (req.body.theme !== undefined) update.theme = req.body.theme;
     if (req.body.mantra !== undefined) update.mantra = req.body.mantra;
     if (req.body.note !== undefined) update.note = req.body.note;

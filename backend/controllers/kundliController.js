@@ -1,3 +1,5 @@
+import { asString, safeFetch } from "../utils/security.js";
+
 const SIGN_NAMES = [
   "Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo",
   "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces",
@@ -50,14 +52,18 @@ function tzOffsetHours(ianaTimeZone, date) {
 }
 
 async function fetchDasha(payload) {
-  const res = await fetch("https://json.freeastrologyapi.com/vimsottari/maha-dasas-and-antar-dasas", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": process.env.FREEASTROLOGY_API_KEY,
+  const res = await safeFetch(
+    "https://json.freeastrologyapi.com/vimsottari/maha-dasas-and-antar-dasas",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": process.env.FREEASTROLOGY_API_KEY,
+      },
+      body: JSON.stringify(payload),
     },
-    body: JSON.stringify(payload),
-  });
+    { allowedHosts: ["json.freeastrologyapi.com"], timeoutMs: 12000 },
+  );
   if (!res.ok) return null;
   const json = await res.json();
   let parsed;
@@ -110,20 +116,24 @@ Write a report as strict JSON only (no markdown, no code fences), with this exac
 Keep it warm, encouraging, and grounded in the placements given. Do not mention that you are an AI.`;
 
   try {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+    const res = await safeFetch(
+      "https://api.groq.com/openai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-oss-120b",
+          messages: [{ role: "user", content: prompt }],
+          temperature: 0.7,
+          max_tokens: 3000,
+          response_format: { type: "json_object" },
+        }),
       },
-      body: JSON.stringify({
-        model: "openai/gpt-oss-120b",
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.7,
-        max_tokens: 3000,
-        response_format: { type: "json_object" },
-      }),
-    });
+      { allowedHosts: ["api.groq.com"], timeoutMs: 15000 },
+    );
     if (!res.ok) {
       console.error("Groq report error:", res.status, await res.text());
       return null;
@@ -139,7 +149,7 @@ Keep it warm, encouraging, and grounded in the placements given. Do not mention 
 
 async function geocodePlace(place) {
   const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place)}&count=1`;
-  const res = await fetch(url);
+  const res = await safeFetch(url, {}, { allowedHosts: ["geocoding-api.open-meteo.com"], timeoutMs: 8000 });
   if (!res.ok) throw new Error("Geocoding service unavailable");
   const json = await res.json();
   const result = json.results?.[0];
@@ -153,12 +163,21 @@ async function geocodePlace(place) {
 
 export const generateKundli = async (req, res, next) => {
   try {
-    const { fullName, dob, time, placeOfBirth } = req.body;
+    const fullName = asString(req.body?.fullName, 120);
+    const dob = asString(req.body?.dob, 20);
+    const time = asString(req.body?.time, 10);
+    const placeOfBirth = asString(req.body?.placeOfBirth, 120);
 
     if (!dob || !time || !placeOfBirth) {
       return res.status(400).json({
         success: false,
         message: "Date of birth, time of birth, and place of birth are required",
+      });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || !/^\d{2}:\d{2}(:\d{2})?$/.test(time)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid date (YYYY-MM-DD) and time (HH:mm).",
       });
     }
     if (!process.env.FREEASTROLOGY_API_KEY) {
@@ -194,14 +213,18 @@ export const generateKundli = async (req, res, next) => {
     };
 
     const [astroRes, dasha] = await Promise.all([
-      fetch("https://json.freeastrologyapi.com/planets", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": process.env.FREEASTROLOGY_API_KEY,
+      safeFetch(
+        "https://json.freeastrologyapi.com/planets",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": process.env.FREEASTROLOGY_API_KEY,
+          },
+          body: JSON.stringify(astroPayload),
         },
-        body: JSON.stringify(astroPayload),
-      }),
+        { allowedHosts: ["json.freeastrologyapi.com"], timeoutMs: 12000 },
+      ),
       fetchDasha(astroPayload),
     ]);
 

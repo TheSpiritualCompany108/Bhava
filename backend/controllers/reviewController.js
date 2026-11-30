@@ -32,9 +32,9 @@ const buildSummary = (reviews) => {
   };
 };
 
-const shape = (r) => ({
+const shape = (r, { includeUserId = true } = {}) => ({
   id: r._id,
-  userId: r.userId,
+  ...(includeUserId ? { userId: r.userId } : {}),
   name: r.name,
   rating: r.rating,
   title: r.title,
@@ -57,7 +57,7 @@ export const getVerifiedReviews = async (req, res) => {
     res.json({
       success: true,
       summary: buildSummary(allVerified),
-      reviews: reviews.map(shape),
+      reviews: reviews.map((r) => shape(r, { includeUserId: false })),
     });
   } catch {
     res.status(500).json({ success: false, message: "Could not load reviews" });
@@ -173,6 +173,9 @@ export const createReview = async (req, res) => {
       summary: buildSummary(all),
     });
   } catch (err) {
+    if (err?.status && err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({ success: false, message: err.message });
+    }
     if (err.name === "ValidationError") {
       const messages = Object.values(err.errors).map((e) => e.message);
       return res.status(400).json({ success: false, message: messages[0] });
@@ -185,6 +188,9 @@ export const createReview = async (req, res) => {
 export const deleteReview = async (req, res) => {
   try {
     const { reviewId } = req.params;
+    if (!mongoose.isValidObjectId(reviewId)) {
+      return res.status(400).json({ success: false, message: "Invalid review id" });
+    }
     const review = await Review.findById(reviewId);
     if (!review) return res.status(404).json({ success: false, message: "Review not found" });
 

@@ -1,3 +1,5 @@
+import { safeFetch } from "../utils/security.js";
+
 const VALID_SIGNS = [
   "aries", "taurus", "gemini", "cancer", "leo", "virgo",
   "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
@@ -209,9 +211,11 @@ export const getMonthHoroscope = (req, res) => {
 // Daily reading text comes from API Ninjas (real per-sign text, today only —
 // the "date" param that would unlock other days is a premium-only feature).
 async function fetchDailyHoroscope(sign) {
-  const res = await fetch(`https://api.api-ninjas.com/v1/horoscope?zodiac=${sign}`, {
-    headers: { "X-Api-Key": process.env.API_NINJAS_KEY },
-  });
+  const res = await safeFetch(
+    `https://api.api-ninjas.com/v1/horoscope?zodiac=${encodeURIComponent(sign)}`,
+    { headers: { "X-Api-Key": process.env.API_NINJAS_KEY } },
+    { allowedHosts: ["api.api-ninjas.com"], timeoutMs: 8000 },
+  );
   if (!res.ok) throw new Error(`API Ninjas daily horoscope failed: ${res.status}`);
   return res.json();
 }
@@ -219,7 +223,11 @@ async function fetchDailyHoroscope(sign) {
 // Monthly reading text — API Ninjas has no monthly endpoint, so this still
 // comes from the original provider.
 async function fetchMonthlyHoroscope(sign) {
-  const res = await fetch(`https://freehoroscopeapi.com/api/v1/get-horoscope/monthly?sign=${sign}`);
+  const res = await safeFetch(
+    `https://freehoroscopeapi.com/api/v1/get-horoscope/monthly?sign=${encodeURIComponent(sign)}`,
+    {},
+    { allowedHosts: ["freehoroscopeapi.com"], timeoutMs: 8000 },
+  );
   if (!res.ok) throw new Error(`Upstream monthly horoscope failed: ${res.status}`);
   const json = await res.json();
   return json.data;

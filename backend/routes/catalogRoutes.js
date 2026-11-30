@@ -4,7 +4,14 @@ import * as c from "../controllers/catalogController.js";
 import protect, { adminOnly } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(png|jpe?g|webp|gif|avif)$/i.test(String(file.mimetype || ""))) return cb(null, true);
+    cb(Object.assign(new Error("Only PNG, JPG, WEBP, GIF or AVIF images are allowed."), { status: 415 }));
+  },
+});
 const admin = [protect, adminOnly]; // every write (and every admin read) requires an authenticated admin
 
 // Public (read-only)
