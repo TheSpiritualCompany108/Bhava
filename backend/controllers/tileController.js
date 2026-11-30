@@ -1,6 +1,12 @@
 import mongoose from "mongoose";
 import Tile from "../models/Tile.js";
 import { uploadToBlob } from "../utils/uploadToBlob.js";
+import { asString, detectFileType, escapeRegex, isSafeUrl } from "../utils/security.js";
+
+const TILE_UPDATABLE_FIELDS = [
+  "title", "subtitle", "badgeText", "duration", "summary",
+  "fullDescription", "category", "handle", "status", "lessons", "meta", "imageUrl",
+];
 
 export const createTile = async (req, res, next) => {
   try {
@@ -105,8 +111,9 @@ export const listTiles = async (req, res, next) => {
       }
     }
 
-    if (req.query.category) {
-      if (req.query.category === "Products") {
+    const categoryQuery = typeof req.query.category === "string" ? req.query.category : "";
+    if (categoryQuery) {
+      if (categoryQuery === "Products") {
         andConditions.push({
           category: {
             $nin: [
@@ -134,7 +141,7 @@ export const listTiles = async (req, res, next) => {
           ],
         });
       } else {
-        andConditions.push({ category: req.query.category });
+        andConditions.push({ category: categoryQuery });
       }
     }
 
@@ -148,7 +155,7 @@ export const listTiles = async (req, res, next) => {
 
 export const getTile = async (req, res, next) => {
   try {
-    const { id } = req.params;
+    const id = asString(req.params.id, 200);
     const isAdmin =
       req.baseUrl === "/api/admin" ||
       (req.originalUrl && req.originalUrl.startsWith("/api/admin"));
@@ -157,12 +164,12 @@ export const getTile = async (req, res, next) => {
     if (mongoose.Types.ObjectId.isValid(id)) {
       tile = await Tile.findById(id);
     }
-    if (!tile) {
+    if (!tile && id) {
       tile = await Tile.findOne({
         $or: [
           { handle: id },
           { "meta.handle": id },
-          { title: new RegExp(`^${id}$`, "i") },
+          { title: new RegExp(`^${escapeRegex(id)}$`, "i") },
         ],
       });
     }
@@ -193,16 +200,24 @@ export const getTile = async (req, res, next) => {
 
 export const updateTile = async (req, res, next) => {
   try {
-    const updates = { ...req.body };
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const updates = {};
+    for (const k of TILE_UPDATABLE_FIELDS) {
+      if (body[k] !== undefined) updates[k] = body[k];
+    }
+    if (updates.imageUrl !== undefined && !isSafeUrl(updates.imageUrl, { allowRelative: true })) {
+      return res.status(400).json({ success: false, message: "Invalid image URL." });
+    }
 
     // Find existing tile first to preserve meta and other fields
+    const id = asString(req.params.id, 200);
     let tile = null;
-    if (mongoose.Types.ObjectId.isValid(req.params.id)) {
-      tile = await Tile.findById(req.params.id);
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      tile = await Tile.findById(id);
     }
-    if (!tile) {
+    if (!tile && id) {
       tile = await Tile.findOne({
-        $or: [{ handle: req.params.id }, { "meta.handle": req.params.id }],
+        $or: [{ handle: id }, { "meta.handle": id }],
       });
     }
     if (!tile) {
@@ -229,24 +244,29 @@ export const updateTile = async (req, res, next) => {
         incomingMeta = {};
       }
     }
+    if (!incomingMeta || typeof incomingMeta !== "object" || Array.isArray(incomingMeta)) {
+      incomingMeta = {};
+    }
 
-    const mergedMeta = { ...(tile.meta || {}), ...(incomingMeta || {}) };
-    if (updates.productType) {
-      const cleanType = Array.isArray(updates.productType)
-        ? String(updates.productType[0] || "").trim()
-        : String(updates.productType || "").trim();
+    const mergedMeta = { ...(tile.meta || {}), ...incomingMeta };
+    if (body.productType) {
+      const cleanType = Array.isArray(body.productType)
+        ? String(body.productType[0] || "").trim()
+        : String(body.productType || "").trim();
       mergedMeta.productType = cleanType;
       mergedMeta.type = cleanType;
     }
 
     // Status sync
-    if (updates.status) {
+    if (typeof updates.status === "string" && updates.status) {
       const cleanStatus =
         updates.status.toLowerCase() === "draft" ? "draft" : "active";
       tile.status = cleanStatus;
       updates.status = cleanStatus;
       mergedMeta.status = cleanStatus;
       mergedMeta.published = cleanStatus === "active";
+    } else {
+      delete updates.status;
     }
 
     updates.meta = mergedMeta;
@@ -255,7 +275,7 @@ export const updateTile = async (req, res, next) => {
       updates.imageUrl = await uploadToBlob(req.file);
     }
 
-    // Apply updates and save
+    // Apply allowlisted updates and save
     Object.assign(tile, updates);
     tile.markModified("meta");
     await tile.save();
@@ -290,8 +310,13 @@ export const toggleTileStatus = async (req, res, next) => {
       tile.meta?.published === false
         ? "draft"
         : "active";
+    const rawStatusReq = typeof req.body?.status === "string" ? req.body.status.toLowerCase() : "";
     const nextStatus =
-      req.body?.status || (currentStatus === "active" ? "draft" : "active");
+      rawStatusReq === "active" || rawStatusReq === "draft"
+        ? rawStatusReq
+        : currentStatus === "active"
+          ? "draft"
+          : "active";
 
     tile.status = nextStatus;
     tile.meta = {
@@ -314,6 +339,9 @@ export const toggleTileStatus = async (req, res, next) => {
 
 export const deleteTile = async (req, res, next) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid tile id" });
+    }
     const tile = await Tile.findByIdAndDelete(req.params.id);
     if (!tile)
       return res
@@ -413,6 +441,11 @@ export const importTilesCsv = async (req, res, next) => {
       return res
         .status(400)
         .json({ success: false, message: "Please upload a CSV file." });
+    }
+    if (!detectFileType(req.file.buffer, "csv")) {
+      return res
+        .status(415)
+        .json({ success: false, message: "Invalid CSV file format." });
     }
 
     const overwrite =
@@ -516,7 +549,8 @@ export const importTilesCsv = async (req, res, next) => {
 
       if (!handle && !rawTitle) continue;
 
-      const imageSrc = imageIdx !== -1 ? row[imageIdx]?.trim() : "";
+      const rawImageSrc = imageIdx !== -1 ? row[imageIdx]?.trim() : "";
+      const imageSrc = rawImageSrc && isSafeUrl(rawImageSrc, { allowRelative: true }) ? rawImageSrc : "";
 
       if (productsMap.has(handle)) {
         // Additional row for same handle: append secondary images if present

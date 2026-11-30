@@ -14,7 +14,7 @@ export const upsertDhyanAudio = async (req, res, next) => {
     // audio file, just the name/deity text, or any combination, without
     // clobbering fields it didn't touch.
     const update = {};
-    if (req.file) update.audioUrl = await uploadToBlob(req.file, "dhyan-audio");
+    if (req.file) update.audioUrl = await uploadToBlob(req.file, "dhyan-audio", { kind: "audio" });
     if (req.body.name !== undefined) update.name = req.body.name;
     if (req.body.deity !== undefined) update.deity = req.body.deity;
 

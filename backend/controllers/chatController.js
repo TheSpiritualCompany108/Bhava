@@ -1,3 +1,5 @@
+import { safeFetch } from "../utils/security.js";
+
 const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = "openai/gpt-oss-20b";
 
@@ -71,24 +73,34 @@ export const chat = async (req, res, next) => {
 
     // Cap what we forward: recent turns only, and keep each message short
     // so a runaway client can't balloon the request.
-    const trimmed = messages.slice(-12).map((m) => ({
-      role: m.role === "assistant" ? "assistant" : "user",
-      content: String(m.content || "").slice(0, 2000),
-    }));
+    const trimmed = messages
+      .slice(-12)
+      .filter((m) => m && typeof m.content === "string" && m.content.trim())
+      .map((m) => ({
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content.slice(0, 2000),
+      }));
+    if (trimmed.length === 0) {
+      return res.status(400).json({ success: false, message: "messages array is required" });
+    }
 
-    const response = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+    const response = await safeFetch(
+      GROQ_API_URL,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: MODEL,
+          messages: [{ role: "system", content: SYSTEM_PROMPT }, ...trimmed],
+          temperature: 0.6,
+          max_tokens: 800,
+        }),
       },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...trimmed],
-        temperature: 0.6,
-        max_tokens: 800,
-      }),
-    });
+      { allowedHosts: ["api.groq.com"], timeoutMs: 15000 },
+    );
 
     if (!response.ok) {
       const errText = await response.text();

@@ -90,6 +90,8 @@ import adminRoutes from "./routes/adminRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import catalogRoutes from "./routes/catalogRoutes.js";
 import { bootstrapCatalogIfEmpty } from "./services/catalogService.js";
+import { sanitizeRequestInputs, securityHeaders } from "./utils/security.js";
+import { createRateLimiter } from "./utils/rateLimit.js";
 
 dotenv.config();
 
@@ -98,6 +100,9 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+app.disable("x-powered-by");
+// Keep server-constructed Mongoose operators ($ne, $nin, $gt) intact;
+// untrusted req.body/query/params operators are stripped by sanitizeRequestInputs below.
 
 // ── Middleware ────────────────────────────────────────────────
 const allowedOrigins = [
@@ -125,10 +130,12 @@ const corsOptions = {
 
 // Behind Vercel / a proxy: use the real client IP (needed for per-IP rate limits)
 app.set("trust proxy", 1);
+app.use(securityHeaders);
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(sanitizeRequestInputs);
 
 // Create uploads directory if it doesn't exist
 const uploadsPath = path.join(__dirname, "uploads");
@@ -136,10 +143,30 @@ if (!fs.existsSync(uploadsPath)) {
   fs.mkdirSync(uploadsPath, { recursive: true });
 }
 
-// serve uploaded files from backend/uploads
-app.use("/uploads", express.static(uploadsPath));
+// serve uploaded files from backend/uploads safely (preserving cross-origin asset loading)
+app.use(
+  "/uploads",
+  express.static(uploadsPath, {
+    setHeaders: (res, filePath) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+      if (/\.(html?|svg|xhtml|js|mjs)$/i.test(filePath)) {
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        res.setHeader("Content-Disposition", "attachment");
+      }
+    },
+  }),
+);
 
 // ── Routes ────────────────────────────────────────────────────
+const apiBaselineLimit = createRateLimiter({
+  name: "api_global",
+  windowMs: 5 * 60 * 1000,
+  max: 300,
+  useDatabase: false,
+  message: "Too many requests. Please slow down and try again shortly.",
+});
+app.use("/api", apiBaselineLimit);
 app.use("/api/auth", authRoutes);
 app.use("/api/contact", contactRoutes);
 app.use("/api/cart", cartRoutes);
@@ -169,6 +196,14 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  if (err?.name === "MulterError") {
+    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const message = err.code === "LIMIT_FILE_SIZE" ? "Uploaded file is too large." : err.message;
+    return res.status(status).json({ success: false, message });
+  }
+  if (err?.status && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ success: false, message: err.message || "Bad request" });
+  }
   console.error(err.stack);
   res.status(500).json({ success: false, message: "Internal server error" });
 });

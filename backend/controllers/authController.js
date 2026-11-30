@@ -1,19 +1,22 @@
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import User from "../models/User.js";
+import { asString, isSafeUrl, safeFetch } from "../utils/security.js";
 
 function realUserId(raw) {
   return mongoose.isValidObjectId(raw) ? raw : null;
 }
 
-const signToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
+const signToken = (user) => {
+  const id = typeof user === "object" && user?._id ? user._id : user;
+  const tv = typeof user === "object" && Number.isInteger(user?.tokenVersion) ? user.tokenVersion : 0;
+  return jwt.sign({ id, tv }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || "7d",
   });
 };
 
 const sendResponse = (res, statusCode, user, message) => {
-  const token = signToken(user._id);
+  const token = signToken(user);
   res.status(statusCode).json({
     success: true,
     message,
@@ -32,12 +35,20 @@ const sendResponse = (res, statusCode, user, message) => {
 // POST /api/auth/signup
 export const signup = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = asString(req.body?.name, 120);
+    const email = asString(req.body?.email, 160).toLowerCase();
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
         message: "Please provide name, email, and password",
+      });
+    }
+    if (password.length > 72) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must be 72 characters or fewer.",
       });
     }
 
@@ -63,7 +74,8 @@ export const signup = async (req, res) => {
 // POST /api/auth/login
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = asString(req.body?.email, 160).toLowerCase();
+    const password = typeof req.body?.password === "string" ? req.body.password : "";
 
     if (!email || !password) {
       return res.status(400).json({
@@ -84,6 +96,13 @@ export const login = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "This account uses Google sign-in. Please use 'Continue with Google'.",
+      });
+    }
+
+    if (password.length > 128) {
+      return res.status(401).json({
+        success: false,
+        message: "Incorrect password. Please try again.",
       });
     }
 
@@ -108,13 +127,15 @@ export const googleLogin = async (req, res) => {
     if (!clientId) {
       return res.status(501).json({ success: false, message: "Google sign-in is not configured." });
     }
-    const { credential } = req.body;
+    const credential = typeof req.body?.credential === "string" ? req.body.credential.trim() : "";
     if (!credential) {
       return res.status(400).json({ success: false, message: "Missing Google credential" });
     }
 
-    const verifyRes = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+    const verifyRes = await safeFetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`,
+      {},
+      { allowedHosts: ["oauth2.googleapis.com"], timeoutMs: 8000 },
     );
     const info = await verifyRes.json();
     if (!verifyRes.ok || info.aud !== clientId || String(info.email_verified) !== "true") {
@@ -235,7 +256,14 @@ export async function upsertUserAddress(userId, rawAddress, { makeDefault = fals
 // GET /api/auth/me  (protected)
 export const getMe = async (req, res) => {
   try {
-    const user = await User.findById(req.userId);
+    const userId = realUserId(req.userId);
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please sign in with your customer account.",
+      });
+    }
+    const user = await User.findById(userId);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
@@ -357,16 +385,29 @@ export const deleteAddress = async (req, res) => {
 // PATCH /api/auth/me  (protected) — update name / avatar
 export const updateMe = async (req, res) => {
   try {
-    const { name, avatar } = req.body;
+    const userId = realUserId(req.userId);
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Please sign in with your customer account.",
+      });
+    }
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+    const { avatar } = req.body || {};
     const updates = {};
-    if (name && name.trim().length >= 2) updates.name = name.trim();
-    if (avatar !== undefined) updates.avatar = avatar;
+    if (name.length >= 2) updates.name = name.slice(0, 120);
+    if (avatar !== undefined) {
+      if (!isSafeUrl(avatar, { allowRelative: true, allowDataImage: true })) {
+        return res.status(400).json({ success: false, message: "Invalid avatar URL." });
+      }
+      updates.avatar = typeof avatar === "string" ? avatar.trim().slice(0, 2000) : "";
+    }
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({ success: false, message: "Nothing to update." });
     }
 
-    const user = await User.findByIdAndUpdate(req.userId, updates, {
+    const user = await User.findByIdAndUpdate(userId, updates, {
       new: true,
       runValidators: true,
     });

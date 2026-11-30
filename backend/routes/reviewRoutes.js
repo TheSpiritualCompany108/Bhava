@@ -7,6 +7,10 @@ const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 4 },
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(jpe?g|png|webp)$/i.test(String(file.mimetype || ""))) return cb(null, true);
+    cb(Object.assign(new Error("Images must be JPG, PNG or WebP."), { status: 415 }));
+  },
 });
 
 router.get("/", getVerifiedReviews);                            // public homepage

@@ -56,7 +56,8 @@ export default function Products() {
     : "all";
   // Each category URL in the sitemap gets its own title/description/canonical instead of sharing the shop's.
   const tabLabel = tab !== "all" ? tabs.find((t) => t.id === tab)?.label || "" : "";
-  const [showMore, setShowMore] = useState(false);
+  const [expandedTab, setExpandedTab] = useState(null);
+  const showMore = expandedTab === tab;
   const format = FORMAT_FILTERS.some((f) => f.id === params.get("format")) ? params.get("format") : "";
   const allowedFragrances = fragranceFilterIds({ category: tab, format });
   const fragrance = allowedFragrances.includes(params.get("fragrance")) ? params.get("fragrance") : "";
@@ -135,6 +136,7 @@ export default function Products() {
 
   const clearFilters = () => {
     setSearchQuery("");
+    setExpandedTab(null);
     setParams({}, { replace: true });
   };
 
@@ -193,7 +195,7 @@ export default function Products() {
   const q0 = q;
 
   const items = useMemo(() => {
-    if (!catalog) return { products: [], bundles: [] };
+    if (!catalog) return { products: [], bundles: [], hasMoreCollections: false };
     let products = catalog.products
       .filter((p) => p.price > 0 && p.status !== "archived")
       .map((p, i) => ({ p, i }));
@@ -206,9 +208,6 @@ export default function Products() {
     // PDF §9.2: Sambrani / Camphor pages also surface Sacred Smoke Pair
     if (isSmokePairTab(tab)) bundles = bundles.filter(({ b }) => b.slug === "the-sacred-smoke-pair");
     else if (tab !== "all" && tab !== "curated-collections" && !collection) bundles = [];
-    if ((tab === "curated-collections" || tab === "all") && !showMore && !q0 && !collection) {
-      bundles = bundles.filter(({ b }) => b.featured);
-    }
 
     if (collection) {
       bundles = bundles.filter(({ b }) => matchesCollection(b, collection));
@@ -238,6 +237,14 @@ export default function Products() {
       bundles = bundles.filter(({ b }) => matchesSearchWords(bundleSearchText(catalog, b), q));
     }
 
+    const canLimitToFeatured = (tab === "curated-collections" || tab === "all") && !q0 && !collection;
+    const hasFeaturedBundles = bundles.some(({ b }) => b.featured);
+    const hasMoreCollections =
+      canLimitToFeatured && hasFeaturedBundles && bundles.some(({ b }) => !b.featured);
+    if (canLimitToFeatured && !showMore && hasFeaturedBundles) {
+      bundles = bundles.filter(({ b }) => b.featured);
+    }
+
     const cmp = {
       "price-low": (a, b) => a.price - b.price,
       "price-high": (a, b) => b.price - a.price,
@@ -256,7 +263,7 @@ export default function Products() {
     } else {
       sortedB.sort((a, b) => (a.featured === b.featured ? (a.featured ? a.priority - b.priority : a.sortOrder - b.sortOrder) : a.featured ? -1 : 1));
     }
-    return { products: sortedP, bundles: sortedB };
+    return { products: sortedP, bundles: sortedB, hasMoreCollections };
   }, [catalog, tab, collection, fragrance, format, priceRange, intention, availability, q, q0, sortBy, showMore]);
 
   const total = items.products.length + items.bundles.length;
@@ -406,9 +413,13 @@ export default function Products() {
                 <BundleCard key={b.slug} bundle={b} catalog={catalog} />
               ))}
             </div>
-            {tab === "curated-collections" && !q && catalog.bundles.some((b) => !b.featured) && (
+            {items.hasMoreCollections && (
               <div className={shop.center}>
-                <button className={`${shop.btn} ${shop.btnGhost}`} onClick={() => setShowMore((v) => !v)}>
+                <button
+                  type="button"
+                  className={`${shop.btn} ${shop.btnGhost}`}
+                  onClick={() => setExpandedTab((cur) => (cur === tab ? null : tab))}
+                >
                   {showMore ? "Show featured collections only" : "Show more collections"}
                 </button>
               </div>

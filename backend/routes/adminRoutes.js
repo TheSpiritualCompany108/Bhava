@@ -30,12 +30,48 @@ import {
 import { upsertSection } from "../controllers/homepageController.js";
 import protect, { adminOnly } from "../middleware/authMiddleware.js";
 import { adminLogin } from "../controllers/adminAuthController.js";
+import { createRateLimiter } from "../utils/rateLimit.js";
 
 const router = express.Router();
+const adminLoginLimit = createRateLimiter({
+  name: "admin_login",
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many admin login attempts. Please wait a few minutes and try again.",
+});
 
-// Memory storage: files are held as a buffer and uploaded to Vercel Blob
-// in the controller, since the serverless filesystem is read-only.
-const upload = multer({ storage: multer.memoryStorage() });
+// Memory storage with strict size limits & MIME filters (magic bytes are also checked in uploadToBlob / controllers).
+const storage = multer.memoryStorage();
+const rejectType = (msg) => Object.assign(new Error(msg), { status: 415 });
+const imageUpload = multer({
+  storage,
+  limits: { fileSize: 15 * 1024 * 1024, files: 25 },
+  fileFilter: (_req, file, cb) => {
+    if (/^image\/(png|jpe?g|webp|gif|avif)$/i.test(String(file.mimetype || ""))) return cb(null, true);
+    cb(rejectType("Only PNG, JPG, WebP, GIF, or AVIF images are allowed."));
+  },
+});
+const audioUpload = multer({
+  storage,
+  limits: { fileSize: 30 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || "").toLowerCase();
+    if (mime.startsWith("audio/") || mime === "application/ogg" || mime === "video/webm") return cb(null, true);
+    cb(rejectType("Only audio files (MP3, WAV, M4A, AAC, OGG, FLAC, WebM) are allowed."));
+  },
+});
+const csvUpload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const mime = String(file.mimetype || "").toLowerCase();
+    const name = String(file.originalname || "").toLowerCase();
+    if (name.endsWith(".csv") || ["text/csv", "application/csv", "text/plain", "application/vnd.ms-excel"].includes(mime)) {
+      return cb(null, true);
+    }
+    cb(rejectType("Only CSV files are allowed."));
+  },
+});
 
 // Admin login (unprotected)
 router.get("/", (req, res) =>
@@ -49,11 +85,11 @@ router.get("/login", (req, res) =>
       "Use POST /api/admin/login with {email,password} JSON to authenticate",
   }),
 );
-router.post("/login", adminLogin);
+router.post("/login", adminLoginLimit, adminLogin);
 
 // List / Create (admin protected)
 router.get("/tiles", protect, adminOnly, listTiles);
-router.post("/tiles", protect, adminOnly, upload.single("image"), createTile);
+router.post("/tiles", protect, adminOnly, imageUpload.single("image"), createTile);
 
 // Bulk CSV Import & Sample Download
 router.get("/tiles/sample-csv", downloadSampleCsv);
@@ -62,14 +98,14 @@ router.post(
   "/tiles/import-csv",
   protect,
   adminOnly,
-  upload.single("file"),
+  csvUpload.single("file"),
   importTilesCsv
 );
 router.post(
   "/products/import-csv",
   protect,
   adminOnly,
-  upload.single("file"),
+  csvUpload.single("file"),
   importTilesCsv
 );
 
@@ -79,7 +115,7 @@ router.put(
   "/tiles/:id",
   protect,
   adminOnly,
-  upload.single("image"),
+  imageUpload.single("image"),
   updateTile,
 );
 router.patch("/tiles/:id/status", protect, adminOnly, toggleTileStatus);
@@ -98,7 +134,7 @@ router.put(
   "/mantra-audio/:day",
   protect,
   adminOnly,
-  upload.single("audio"),
+  audioUpload.single("audio"),
   upsertMantraAudio,
 );
 router.delete("/mantra-audio/:day", protect, adminOnly, deleteMantraAudio);
@@ -109,12 +145,12 @@ router.put(
   "/dhyan-audio/:day",
   protect,
   adminOnly,
-  upload.single("audio"),
+  audioUpload.single("audio"),
   upsertDhyanAudio,
 );
 router.delete("/dhyan-audio/:day", protect, adminOnly, deleteDhyanAudio);
 
 // Homepage content overrides — admin protected
-router.put("/homepage/:key", protect, adminOnly, upload.any(), upsertSection);
+router.put("/homepage/:key", protect, adminOnly, imageUpload.any(), upsertSection);
 
 export default router;

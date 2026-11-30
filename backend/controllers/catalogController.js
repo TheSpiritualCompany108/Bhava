@@ -23,6 +23,7 @@ const wrap = (fn) => async (req, res) => {
     await fn(req, res);
   } catch (e) {
     if (e instanceof ApiError) return res.status(e.status).json({ success: false, message: e.message, errors: e.details });
+    if (e?.status && e.status >= 400 && e.status < 500) return res.status(e.status).json({ success: false, message: e.message });
     if (e?.code === 11000) return res.status(409).json({ success: false, message: "Duplicate value — a product or SKU with that identifier already exists." });
     console.error("catalog error:", e);
     res.status(500).json({ success: false, message: "Something went wrong. Nothing was changed — please try again." });

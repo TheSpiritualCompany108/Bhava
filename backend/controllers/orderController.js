@@ -89,6 +89,9 @@ export const cancelMyOrder = async (req, res) => {
     if (!userId) {
       return res.status(401).json({ success: false, message: "Please sign in with your customer account." });
     }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid order id." });
+    }
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found." });
     if (!order.userId || String(order.userId) !== String(userId)) {
@@ -125,6 +128,9 @@ export const hideMyOrder = async (req, res) => {
     const userId = orderUserId(req.userId);
     if (!userId) {
       return res.status(401).json({ success: false, message: "Please sign in with your customer account." });
+    }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid order id." });
     }
     const order = await Order.findById(req.params.id);
     if (!order) return res.status(404).json({ success: false, message: "Order not found." });
@@ -329,6 +335,9 @@ export const getAllOrders = async (req, res) => {
 // PATCH /api/orders/:id/status — admin. Cancelling returns each component SKU's stock exactly once.
 export const updateOrderStatus = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid order id." });
+    }
     const status = String(req.body?.status || "");
     if (!["pending", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) {
       return res.status(400).json({ success: false, message: "Invalid status." });

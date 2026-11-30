@@ -1,11 +1,20 @@
+import mongoose from "mongoose";
 import Career from "../models/Career.js";
+import { asString, isSafePublicHttpUrl } from "../utils/security.js";
 
 // ─────────────────────────────────────────────
 // POST /api/career  — submit a job application (public)
 // ─────────────────────────────────────────────
 export const submitApplication = async (req, res) => {
   try {
-    const { fullName, email, mobile, position, experience, coverLetter, resumeUrl } = req.body;
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const fullName = asString(body.fullName, 120);
+    const email = asString(body.email, 160).toLowerCase();
+    const mobile = asString(body.mobile, 20);
+    const position = asString(body.position, 160);
+    const experience = asString(body.experience, 40);
+    const coverLetter = asString(body.coverLetter, 4000);
+    const resumeUrl = asString(body.resumeUrl, 500);
 
     // ── Required field check ──
     if (!fullName || !email || !mobile || !position || !experience || !coverLetter) {
@@ -16,7 +25,7 @@ export const submitApplication = async (req, res) => {
     }
 
     // ── Mobile validation ──
-    if (!/^[6-9]\d{9}$/.test(mobile.trim())) {
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
       return res.status(400).json({
         success: false,
         message: "Enter a valid 10-digit Indian mobile number.",
@@ -24,7 +33,7 @@ export const submitApplication = async (req, res) => {
     }
 
     // ── Email validation ──
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
       return res.status(400).json({
         success: false,
         message: "Enter a valid email address.",
@@ -32,7 +41,7 @@ export const submitApplication = async (req, res) => {
     }
 
     // ── Cover letter length check ──
-    if (coverLetter.trim().length < 20) {
+    if (coverLetter.length < 20) {
       return res.status(400).json({
         success: false,
         message: "Cover letter must be at least 20 characters.",
@@ -48,14 +57,21 @@ export const submitApplication = async (req, res) => {
       });
     }
 
+    if (resumeUrl && !isSafePublicHttpUrl(resumeUrl)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid resume URL (https:// or http://).",
+      });
+    }
+
     const application = await Career.create({
-      fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      mobile: mobile.trim(),
-      position: position.trim(),
+      fullName,
+      email,
+      mobile,
+      position,
       experience,
-      coverLetter: coverLetter.trim(),
-      resumeUrl: resumeUrl ? resumeUrl.trim() : "",
+      coverLetter,
+      resumeUrl,
     });
 
     res.status(201).json({
@@ -94,6 +110,9 @@ export const getApplications = async (req, res) => {
 // ─────────────────────────────────────────────
 export const getApplicationById = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid application id." });
+    }
     const application = await Career.findById(req.params.id);
 
     if (!application) {
@@ -111,6 +130,9 @@ export const getApplicationById = async (req, res) => {
 // ─────────────────────────────────────────────
 export const updateApplicationStatus = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid application id." });
+    }
     const { status } = req.body;
 
     const validStatuses = ["pending", "reviewed", "shortlisted", "rejected"];
@@ -143,6 +165,9 @@ export const updateApplicationStatus = async (req, res) => {
 // ─────────────────────────────────────────────
 export const deleteApplication = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid application id." });
+    }
     const application = await Career.findByIdAndDelete(req.params.id);
 
     if (!application) {
