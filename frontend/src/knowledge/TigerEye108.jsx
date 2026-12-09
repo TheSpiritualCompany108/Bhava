@@ -422,7 +422,7 @@ function TigerEye108() {
       <section className={styles.productsSection}>
         <div className={styles.container}>
           <p className={styles.eyebrowCenter}>Sacred Tools</p>
-          <h2 className={styles.sectionTitle}>
+          <h2 className={styles.collectionHeading}>
             The <span className={styles.gold}>Tiger Eye Collection</span>
           </h2>
           <p className={styles.sectionSubtitle}>
