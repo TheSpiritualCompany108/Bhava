@@ -34,7 +34,7 @@
   min-height: 600px;
   display: flex;
   align-items: center;
-  background: linear-gradient(135deg, #0F1413 0%, #1E3A2F 45%, #2C4A1E 100%);
+  background: linear-gradient(135deg, #36081A 0%, #4A0B1D 50%, #5C1226 100%);
   overflow: hidden;
   padding: 100px 20px;
 }
@@ -211,6 +211,18 @@
 .gold {
   color: var(--te-gold-bright);
 }
+
+/* "The Tiger Eye Collection" heading — brand maroon (beats the global orange h2 rule) */
+.collectionHeading {
+  font-family: 'Canela', Cormorant, serif;
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: #4A0B1D;
+  margin-bottom: 12px;
+  text-align: center;
+  letter-spacing: -0.3px;
+}
+.collectionHeading .gold { color: #4A0B1D; }
 
 /* ── Complete System Section ── */
 .completeSystemSection {
@@ -661,7 +673,7 @@
 
 .productImagePlaceholder {
   height: 200px;
-  background: linear-gradient(135deg, #1E3A2F 0%, #2C4A1E 50%, #0F1413 100%);
+  background: linear-gradient(135deg, #4A0B1D 0%, #5C1226 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -910,7 +922,8 @@
   .tribeTitleLarge {
     font-size: 2.4rem;
   }
-  .sectionTitle {
+  .sectionTitle,
+  .collectionHeading {
     font-size: 2rem;
   }
   .systemGrid {

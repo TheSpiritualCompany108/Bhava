@@ -151,9 +151,17 @@ function TigerEyeSection() {
     setActiveSlide(i);
   };
 
+  const step = (dir) => goTo((activeSlide + dir + tiles.length) % tiles.length);
+
   return (
     <section className={styles.carouselSection}>
       <div className={styles.trackWrapper}>
+        <button type="button" className={`${styles.navArrow} ${styles.navPrev}`} onClick={() => step(-1)} aria-label="Previous slide">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+        </button>
+        <button type="button" className={`${styles.navArrow} ${styles.navNext}`} onClick={() => step(1)} aria-label="Next slide">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
         <div className={styles.track} ref={trackRef}>
           {tiles.map((tile) => (
             <div
