@@ -108,6 +108,7 @@ app.disable("x-powered-by");
 const allowedOrigins = [
   "http://localhost:5173",
   "http://localhost:5174",
+  "http://localhost:5180",
   "http://localhost:3000",
   "https://bhava-fkv3.vercel.app",
   "https://bhava-beige.vercel.app",

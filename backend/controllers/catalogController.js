@@ -6,7 +6,7 @@ import CatalogSettings from "../models/CatalogSettings.js";
 import Inventory from "../models/Inventory.js";
 import { uploadToBlob } from "../utils/uploadToBlob.js";
 import {
-  SHIPPING, FRAGRANCES, PENDING, MODES, allowedVariants, availabilityFor, priceCart, bundlePrice, needsOf, mrpOf,
+  FRAGRANCES, PENDING, MODES, allowedVariants, availabilityFor, priceCart, bundlePrice, needsOf, mrpOf,
 } from "../data/catalog.js";
 import Coupon from "../models/Coupon.js";
 import {
@@ -42,6 +42,7 @@ const publicProduct = (p) => {
     variants: p.variants.map((v) => ({ key: v.key, label: v.label, fragrances: v.fragrances, image: v.image || "", images: v.images?.length ? v.images : v.image ? [v.image] : [] })),
     tagline: p.tagline, description: p.description, intention: p.intention || "", copyPending: !!p.copyPending,
     pack: p.pack, contents, fitNote: p.fitNote || "", materials: p.materials || "", usage: p.usage || "", safety: p.safety || "", storage: p.storage || "",
+    showShipping: p.showShipping !== false, shippingText: p.shippingText || "", returnsText: p.returnsText || "",
     faqs: p.faqs || [], image: p.image, gallery: p.gallery || [], seoTitle: p.seoTitle || "", seoDescription: p.seoDescription || "",
     related: p.related || {},
     aplusContent: p.aplusContent || [],
@@ -67,7 +68,7 @@ export const getCatalog = wrap(async (req, res) => {
     }));
   res.json({
     success: true,
-    shipping: SHIPPING,
+    shipping: ctx.shipping,
     categories: ctx.categories.map((c) => ({ id: c.id, label: c.label, blurb: c.blurb })),
     fragrances: FRAGRANCES,
     products: ctx.products.filter((p) => p.price > 0).map(publicProduct),
@@ -87,7 +88,7 @@ export const priceCartHandler = wrap(async (req, res) => {
   const { amount: donation, error: donationError } = await checkDonation(req.body?.donation);
   const priced = priceCart(req.body?.items, stock, ctx, { coupon, donation });
   res.json({
-    success: true, shippingRule: SHIPPING, ...priced,
+    success: true, shippingRule: ctx.shipping, ...priced,
     coupon: coupon ? { code: coupon.code, title: coupon.title } : null, couponError, donationError,
   });
 });
@@ -309,6 +310,14 @@ export const adminPutSettings = wrap(async (req, res) => {
       if (typeof req.body.shopFilters[k] === "boolean") next[`shopFilters.${k}`] = req.body.shopFilters[k];
     }
     Object.assign(patch, next);
+  }
+  if (req.body?.shipping && typeof req.body.shipping === "object") {
+    const fee = Number(req.body.shipping.fee);
+    const freeAbove = Number(req.body.shipping.freeAbove);
+    if (!Number.isInteger(fee) || fee < 0 || fee > 10000) throw new ApiError(422, "Shipping charge must be a whole number between 0 and 10,000.");
+    if (!Number.isInteger(freeAbove) || freeAbove < 1 || freeAbove > 1000000) throw new ApiError(422, "Free-shipping amount must be a whole number of at least ₹1.");
+    patch["shipping.fee"] = fee;
+    patch["shipping.freeAbove"] = freeAbove;
   }
   if (req.body?.donation && typeof req.body.donation === "object") {
     for (const [k, v] of Object.entries(cleanDonationConfig(req.body.donation))) patch[`donation.${k}`] = v;

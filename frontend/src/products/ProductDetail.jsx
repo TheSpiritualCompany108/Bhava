@@ -586,7 +586,7 @@ function ProductDetailInner({ slug }) {
         {/* ── Information ── */}
         <section className={styles.infoSection}>
           <div className={styles.tabsHeader} role="tablist">
-            {[["about", "About"], ["contents", "Pack Contents"], ["use", "Use & Safety"], ["ship", "Shipping & Returns"]].map(([k, l]) => (
+            {[["about", "About"], ["contents", "Pack Contents"], ["use", "Use & Safety"], ...(product.showShipping === false ? [] : [["ship", "Shipping & Returns"]])].map(([k, l]) => (
               <button key={k} role="tab" aria-selected={tab === k} className={`${styles.tabBtn} ${tab === k ? styles.tabBtnActive : ""}`} onClick={() => setTab(k)}>
                 {l}
               </button>
@@ -636,13 +636,15 @@ function ProductDetailInner({ slug }) {
             )}
             {tab === "ship" && (
               <div className={styles.shipTab}>
-                <p className={styles.shipLead}>{shippingCopy(catalog.shipping)}.</p>
+                <p className={styles.shipLead} style={{ whiteSpace: "pre-line" }}>{product.shippingText || `${shippingCopy(catalog.shipping)}.`}</p>
                 <div className={styles.policyLinks}>
                   <Link to="/shipping-policy" className={styles.policyLink}>Shipping policy</Link>
                   <span className={styles.policyDot} aria-hidden="true">·</span>
                   <Link to="/returns-refund-policy" className={styles.policyLink}>Returns &amp; refund policy</Link>
                 </div>
-                {!RETURNS_POLICY_LIVE && <p className={`${shop.pending} ${styles.shipPending}`}>{PENDING_RETURNS}</p>}
+                {product.returnsText
+                  ? <p className={styles.shipLead} style={{ whiteSpace: "pre-line" }}>{product.returnsText}</p>
+                  : !RETURNS_POLICY_LIVE && <p className={`${shop.pending} ${styles.shipPending}`}>{PENDING_RETURNS}</p>}
               </div>
             )}
           </div>

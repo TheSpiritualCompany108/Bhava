@@ -20,10 +20,11 @@ export const needsOf = (components = []) => ({
 });
 
 /** Build a lookup context from active products/bundles (plain objects). */
-export function buildCtx({ products = [], bundles = [], categories = [] }) {
+export function buildCtx({ products = [], bundles = [], categories = [], shipping } = {}) {
   const pmap = new Map(products.map((p) => [p.slug, p]));
   const bmap = new Map(bundles.map((b) => [b.slug, { ...b, needs: needsOf(b.components) }]));
   return {
+    shipping: shipping || SHIPPING,
     products,
     categories,
     bundles: [...bmap.values()],
@@ -156,7 +157,7 @@ export function resolveLine(input, ctx) {
   };
 }
 
-export const shippingFor = (subtotal) => (subtotal > 0 && subtotal < SHIPPING.freeAbove ? SHIPPING.fee : 0);
+export const shippingFor = (subtotal, rule = SHIPPING) => (subtotal > 0 && subtotal < rule.freeAbove ? rule.fee : 0);
 
 /** Total stock needed per SKU for a set of resolved lines. */
 export function requirementsOf(lines) {
@@ -199,7 +200,7 @@ export function priceCart(items, stock, ctx, offers = {}) {
   }
   const subtotal = lines.filter((l) => l.ok).reduce((s, l) => s + l.lineTotal, 0);
   const mrpTotal = lines.filter((l) => l.ok).reduce((s, l) => s + l.lineMrp, 0);
-  const shipping = shippingFor(subtotal);
+  const shipping = shippingFor(subtotal, ctx.shipping || SHIPPING);
   const base = { lines, subtotal, mrpTotal, productDiscount: Math.max(0, mrpTotal - subtotal), shipping, allOk: lines.length > 0 && lines.every((l) => l.ok) };
   return { ...base, ...applyOffers(base, offers) };
 }

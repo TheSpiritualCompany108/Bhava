@@ -8,7 +8,7 @@ import StockMovement from "../models/StockMovement.js";
 import Order from "../models/Order.js";
 import Coupon from "../models/Coupon.js";
 import {
-  buildCtx, needsOf, bundlePrice, availabilityFor, allowedVariants, MODES, PRODUCT_STATUSES, BUNDLE_STATUSES, HOME_MODULES, LOW_STOCK_DEFAULT, CORE_FRAGRANCES,
+  buildCtx, needsOf, bundlePrice, availabilityFor, allowedVariants, MODES, PRODUCT_STATUSES, BUNDLE_STATUSES, HOME_MODULES, LOW_STOCK_DEFAULT, CORE_FRAGRANCES, SHIPPING,
 } from "../data/catalog.js";
 import { SEED_PRODUCTS, SEED_BUNDLES, SEED_CATEGORIES } from "../data/catalogSeed.js";
 
@@ -26,14 +26,25 @@ const str = (v, max = 4000) => String(v ?? "").trim().slice(0, max);
 
 // ── Loading ──────────────────────────────────────────────────────────────────
 /** Storefront context: ACTIVE products (active variants only) + ACTIVE bundles + active categories. */
+export async function getShippingRule() {
+  const doc = await CatalogSettings.findOne({ key: "main" }, "shipping").lean();
+  const fee = Number(doc?.shipping?.fee);
+  const freeAbove = Number(doc?.shipping?.freeAbove);
+  return {
+    fee: Number.isFinite(fee) && fee >= 0 ? fee : SHIPPING.fee,
+    freeAbove: Number.isFinite(freeAbove) && freeAbove >= 1 ? freeAbove : SHIPPING.freeAbove,
+  };
+}
+
 export async function loadCtx() {
-  const [products, bundles, categories] = await Promise.all([
+  const [products, bundles, categories, shipping] = await Promise.all([
     CatalogProduct.find({ status: "active" }).sort({ sortOrder: 1, name: 1 }).lean(),
     CatalogBundle.find({ status: "active" }).sort({ sortOrder: 1 }).lean(),
     CatalogCategory.find({ active: true }).sort({ sortOrder: 1 }).lean(),
+    getShippingRule(),
   ]);
   const live = products.map((p) => ({ ...p, variants: p.variants.filter((v) => v.active !== false) })).filter((p) => p.variants.length > 0);
-  return buildCtx({ products: live, bundles, categories });
+  return buildCtx({ products: live, bundles, categories, shipping });
 }
 
 /** Admin context: every non-archived product/bundle, all variants (for price previews & pickers). */
@@ -56,6 +67,7 @@ export async function getSettings() {
   return {
     lowStockThreshold: doc.lowStockThreshold,
     shopFilters: { ...DEFAULT_SHOP_FILTERS, ...(doc.shopFilters?.toObject?.() || doc.shopFilters || {}) },
+    shipping: await getShippingRule(),
   };
 }
 
@@ -278,6 +290,9 @@ export async function validateProductInput(input, { existing } = {}) {
   d.usage = str(input.usage, 4000);
   d.safety = str(input.safety, 4000);
   d.storage = str(input.storage, 2000);
+  d.showShipping = input.showShipping !== false;
+  d.shippingText = str(input.shippingText, 1000);
+  d.returnsText = str(input.returnsText, 4000);
   d.seoTitle = str(input.seoTitle, 70);
   d.seoDescription = str(input.seoDescription, 170);
   d.approvalNotes = str(input.approvalNotes, 1000);

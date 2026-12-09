@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { LOW_STOCK_DEFAULT } from "../data/catalogConstants.js";
+import { LOW_STOCK_DEFAULT, SHIPPING } from "../data/catalogConstants.js";
 
 export const DEFAULT_SHOP_FILTERS = {
   category: true,
@@ -16,6 +16,11 @@ const settingsSchema = new mongoose.Schema(
   {
     key: { type: String, default: "main", unique: true },
     lowStockThreshold: { type: Number, default: LOW_STOCK_DEFAULT, min: 0 },
+    // Flat shipping rule applied to every order (Admin-editable; defaults to the original ₹50 below ₹501)
+    shipping: {
+      fee: { type: Number, default: SHIPPING.fee, min: 0 },
+      freeAbove: { type: Number, default: SHIPPING.freeAbove, min: 1 },
+    },
     // Optional donation add-on at checkout (all text/amounts Admin-controlled; off until Admin enables it)
     donation: {
       enabled: { type: Boolean, default: false },

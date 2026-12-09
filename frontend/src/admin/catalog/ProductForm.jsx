@@ -4,10 +4,12 @@ import s from "./AdminCatalog.module.css";
 import { api, imgUrl, slugify, optimizeImage } from "./adminApi";
 import { Modal, ErrorList, ImageLightbox } from "./common";
 import AplusEditor from "./AplusEditor";
+import { PENDING_RETURNS } from "../../shop/content";
+import { shippingCopy } from "../../shop/shopUtils";
 
 const EMPTY = {
   slug: "", name: "", category: "", price: "", mrp: "", mode: "single", status: "active", format: "", tagline: "", description: "", intention: "",
-  pack: "", packQuantity: "", netWeight: "", fitNote: "", materials: "", usage: "", safety: "", storage: "", contents: [], faqs: [],
+  pack: "", packQuantity: "", netWeight: "", fitNote: "", materials: "", usage: "", safety: "", storage: "", showShipping: true, shippingText: "", returnsText: "", contents: [], faqs: [],
   image: "", gallery: [], seoTitle: "", seoDescription: "", copyPending: false, approvalNotes: "", sortOrder: 0,
   related: { upsell: "", upsellAlt: "", upsellBundle: "", crossSell: [], bundle: "" },
   aplusContent: [],
@@ -38,6 +40,11 @@ export default function ProductForm({ slug, meta, onClose, onSaved }) {
   const fileRef = useRef(null);
   const galRef = useRef(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  // Store-wide shipping rule → default Shipping text (what shoppers see until a custom text is saved)
+  const [shipRule, setShipRule] = useState({ fee: 50, freeAbove: 501 });
+  useEffect(() => { api("/settings").then((j) => { if (j.shipping) setShipRule(j.shipping); }).catch(() => {}); }, []);
+  const defShip = `${shippingCopy(shipRule)}.`;
+  const defRet = PENDING_RETURNS;
   // Selling price, discount % and MRP stay in step: whichever you edit last drives the others.
   const [byPct, setByPct] = useState(false);
   const [pctTxt, setPctTxt] = useState("");
@@ -106,6 +113,9 @@ export default function ProductForm({ slug, meta, onClose, onSaved }) {
       ...form,
       price: Number(form.price),
       mrp: form.mrp === "" ? 0 : Number(form.mrp),
+      // Unchanged default text is stored as empty so it keeps following the store-wide shipping rule
+      shippingText: form.shippingText.trim() === defShip ? "" : form.shippingText,
+      returnsText: form.returnsText.trim() === defRet ? "" : form.returnsText,
       variants: allowed.filter((a) => variants[a.key]?.included).map((a) => ({ key: a.key, sku: variants[a.key].sku, active: variants[a.key].active !== false, images: variants[a.key].images || [] })),
     };
     try {
@@ -267,6 +277,22 @@ export default function ProductForm({ slug, meta, onClose, onSaved }) {
             <Field label="Safety information" full htmlFor="pf-safe"><textarea id="pf-safe" className={s.textarea} rows={3} value={form.safety} onChange={(e) => set("safety", e.target.value)} /></Field>
             <Field label="Storage" htmlFor="pf-sto"><textarea id="pf-sto" className={s.textarea} rows={2} value={form.storage} onChange={(e) => set("storage", e.target.value)} /></Field>
             <Field label="Materials / ingredients" hint="Only where approved / supported by supplier documents." htmlFor="pf-mat"><textarea id="pf-mat" className={s.textarea} rows={2} value={form.materials} onChange={(e) => set("materials", e.target.value)} /></Field>
+          </div>
+
+          <div className={s.sect}>Shipping &amp; returns (product page tab)</div>
+          <div className={s.grid2}>
+            <Field label="Show Shipping & Returns tab" full htmlFor="pf-showship" hint="Untick to hide this tab on this product's page.">
+              <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+                <input id="pf-showship" type="checkbox" checked={form.showShipping !== false} onChange={(e) => set("showShipping", e.target.checked)} />
+                Visible on the product page
+              </label>
+            </Field>
+            <Field label="Shipping text" full htmlFor="pf-shiptxt" hint="Pre-filled with the store-wide rule (change it under Inventory → Shipping charges).">
+              <textarea id="pf-shiptxt" className={s.textarea} rows={2} maxLength={1000} value={form.shippingText || defShip} onChange={(e) => set("shippingText", e.target.value)} />
+            </Field>
+            <Field label="Returns & refund text" full htmlFor="pf-rettxt" hint="Pre-filled with the current placeholder. Replace it with the approved returns / refund policy.">
+              <textarea id="pf-rettxt" className={s.textarea} rows={3} maxLength={4000} value={form.returnsText || defRet} onChange={(e) => set("returnsText", e.target.value)} />
+            </Field>
           </div>
 
           <div className={s.sect}>FAQs (product-specific)</div>
