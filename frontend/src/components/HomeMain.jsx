@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion"; // eslint-disable-line 
 import styles from "./HomeMain.module.css";
 import { useHomepageSectionState, resolveHomepageImageUrl } from "../hooks/useHomepageSection";
 
-const INTERVAL = 6000;
+const DEFAULT_SECONDS = 6;
 
 const fade = {
   enter: { opacity: 0 },
@@ -52,6 +52,9 @@ function HomeMain() {
   const isMobile = useSyncExternalStore(subscribeMobile, getIsMobile, () => false);
   const [current, setCurrent] = useState(0);
   const touchX = useRef(null);
+  const [paused, setPaused] = useState(false);
+  const secs = Number(data?.slideSeconds);
+  const interval = (Number.isFinite(secs) && secs >= 2 && secs <= 30 ? secs : DEFAULT_SECONDS) * 1000;
 
   // Only banners uploaded in Admin → Homepage → Hero / Top Banner are shown (in the admin's order).
   const adminSlides = (Array.isArray(data?.slides) ? data.slides : [])
@@ -75,14 +78,15 @@ function HomeMain() {
   const go = useCallback((n) => setCurrent(((n % count) + count) % count), [count]);
 
   useEffect(() => {
-    if (count < 2) return undefined;
-    const t = setTimeout(() => go(index + 1), INTERVAL);
+    if (count < 2 || paused) return undefined;
+    const t = setTimeout(() => go(index + 1), interval);
     return () => clearTimeout(t);
-  }, [index, count, go]);
+  }, [index, count, go, paused, interval]);
 
-  const onTouchStart = (e) => { touchX.current = e.touches[0].clientX; };
+  const onTouchStart = (e) => { touchX.current = e.touches[0].clientX; setPaused(true); };
   const onTouchEnd = (e) => {
     if (touchX.current == null) return;
+    setPaused(false);
     const dx = e.changedTouches[0].clientX - touchX.current;
     touchX.current = null;
     if (Math.abs(dx) > 45) go(index + (dx < 0 ? 1 : -1));
@@ -92,7 +96,7 @@ function HomeMain() {
   if (loaded && count === 0) return <h1 className={styles.srOnly}>Bhava: — a simple daily ritual system for modern homes</h1>;
 
   return (
-    <section className={styles.hero} aria-roledescription="carousel" aria-label="Bhava: highlights">
+    <section className={styles.hero} aria-roledescription="carousel" aria-label="Bhava: highlights" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <h1 className={styles.srOnly}>Bhava: — a simple daily ritual system for modern homes</h1>
 
       <div className={`${styles.stage} ${count > 0 && slides[index].portrait ? styles.stagePortrait : ""}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>

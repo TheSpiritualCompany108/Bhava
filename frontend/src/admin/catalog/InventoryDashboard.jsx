@@ -222,6 +222,7 @@ export default function InventoryDashboard() {
   const [preview, setPreview] = useState(null);
   const [dialog, setDialog] = useState(null); // {type:'stock'|'history'|'bulk', row?}
   const [threshold, setThreshold] = useState("");
+  const [shipRule, setShipRule] = useState({ fee: 50, freeAbove: 501 });
   const [shopFilters, setShopFilters] = useState({
     category: true, collection: true, fragrance: true, format: true, price: true, intention: true, availability: true,
   });
@@ -251,6 +252,7 @@ export default function InventoryDashboard() {
   useEffect(() => {
     api("/settings").then((j) => {
       if (j.shopFilters) setShopFilters((prev) => ({ ...prev, ...j.shopFilters }));
+      if (j.shipping) setShipRule(j.shipping);
     }).catch(() => {});
   }, []);
 
@@ -284,6 +286,14 @@ export default function InventoryDashboard() {
       const j = await api("/settings", { method: "PUT", body: { lowStockThreshold: Number(threshold) } });
       say("ok", j.message);
       load();
+    } catch (e) { say("err", e.message); }
+  };
+
+  const saveShipping = async () => {
+    try {
+      const j = await api("/settings", { method: "PUT", body: { shipping: { fee: Number(shipRule.fee), freeAbove: Number(shipRule.freeAbove) } } });
+      say("ok", "Shipping charges saved.");
+      if (j.shipping) setShipRule(j.shipping);
     } catch (e) { say("err", e.message); }
   };
 
@@ -369,6 +379,16 @@ export default function InventoryDashboard() {
           <span className={s.hint}>Operational setting (not from the catalogue document): SKUs with 1–{summary.lowStockThreshold} units are “low”.</span>
         </div>
       )}
+
+      <div className={s.bar} style={{ fontSize: 13, flexWrap: "wrap", alignItems: "center" }}>
+        <span className={s.label} style={{ marginRight: 8 }}>Shipping charges</span>
+        <label htmlFor="ship-fee" className={s.hint}>Charge (₹)</label>
+        <input id="ship-fee" className={s.input} style={{ width: 80 }} type="number" min="0" value={shipRule.fee} onChange={(e) => setShipRule((r) => ({ ...r, fee: e.target.value }))} />
+        <label htmlFor="ship-free" className={s.hint}>Free shipping from (₹)</label>
+        <input id="ship-free" className={s.input} style={{ width: 90 }} type="number" min="1" value={shipRule.freeAbove} onChange={(e) => setShipRule((r) => ({ ...r, freeAbove: e.target.value }))} />
+        <button className={`${s.btn} ${s.btnGhost} ${s.btnSm}`} onClick={saveShipping}>Save</button>
+        <span className={s.hint}>Applies to the product pages, cart and checkout for every order.</span>
+      </div>
 
       <div className={s.bar} style={{ fontSize: 13, flexWrap: "wrap", alignItems: "center" }}>
         <span className={s.label} style={{ marginRight: 8 }}>Shop filter panel (left drawer)</span>

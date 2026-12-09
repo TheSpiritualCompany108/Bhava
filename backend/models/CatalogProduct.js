@@ -73,6 +73,10 @@ const catalogProductSchema = new mongoose.Schema(
     usage: { type: String, default: "" },
     safety: { type: String, default: "" },
     storage: { type: String, default: "" },
+    // "Shipping & Returns" tab on the product page. Empty text = show the store default.
+    showShipping: { type: Boolean, default: true },
+    shippingText: { type: String, default: "" },
+    returnsText: { type: String, default: "" },
     faqs: { type: [{ q: String, a: String, _id: false }], default: [] },
 
     // ── A+ Content ──────────────────────────────────────────────────────────

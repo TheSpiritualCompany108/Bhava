@@ -1443,6 +1443,22 @@ export default function AdminPage() {
                       : "Add multiple images — they rotate as a slider on the Products page (/products). First slide is the default fallback banner."}
                   </p>
 
+                  {isHeroBanner && (
+                    <div style={{ marginBottom: 14, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <label style={{ fontSize: 13, fontWeight: 600, color: "#4A0B1D" }}>Slide timing (seconds)</label>
+                      <input
+                        type="number"
+                        min={2}
+                        max={30}
+                        step={0.5}
+                        value={homepageData.slideSeconds ?? 6}
+                        onChange={(e) => { setHomepageSaved(false); setHomepageData((prev) => ({ ...prev, slideSeconds: e.target.value === "" ? "" : Number(e.target.value) })); }}
+                        style={{ width: 80, padding: "6px 8px", borderRadius: 6, border: "1px solid #ddd", fontSize: 13 }}
+                      />
+                      <span style={{ fontSize: 12, color: "#6f6064" }}>How long each banner stays before moving to the next (2–30, default 6). Banner also pauses while a visitor hovers over it.</span>
+                    </div>
+                  )}
+
                   {slides.length === 0 && (
                     <div style={{ marginBottom: 14, border: "2px dashed #E0D0C0", borderRadius: 8, padding: 18, textAlign: "center", background: "#FAF7F2", color: "#8a7a7e", fontSize: 13 }}>
                       {isHeroBanner ? "No slides yet — the homepage shows no banner until you upload one." : "No slides yet. Default site banner will show until you add one."}
