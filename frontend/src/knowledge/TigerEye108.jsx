@@ -403,9 +403,13 @@ function TigerEye108() {
 
           <div className={styles.productsGrid}>
             {products.map((product, i) => (
-              <div key={i} className={styles.productCard}>
+              <div key={product.id ?? i} className={styles.productCard}>
                 <div className={styles.productImagePlaceholder}>
-                  <span className={styles.productStoneIcon}></span>
+                  {product.hasImage ? (
+                    <img src={product.image} alt={product.name} loading="lazy" decoding="async" className={styles.productImage} />
+                  ) : (
+                    <span className={styles.productStoneIcon}></span>
+                  )}
                 </div>
                 <div className={styles.productBody}>
                   <p className={styles.productTagline}>{product.tagline}</p>

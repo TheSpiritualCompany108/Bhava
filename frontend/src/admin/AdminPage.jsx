@@ -241,6 +241,7 @@ export default function AdminPage() {
   });
   const [image, setImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [removedImageTileId, setRemovedImageTileId] = useState(null); // tile whose saved image is being removed (applied on Save)
   const [editingId, setEditingId] = useState(null);
   const [selectedTile, setSelectedTile] = useState(null);
   const [newLesson, setNewLesson] = useState({ title: "", duration: "" });
@@ -350,6 +351,17 @@ export default function AdminPage() {
   const removeHomepageTestimonial = (idx) => {
     setHomepageSaved(false);
     setHomepageData((prev) => ({ ...prev, testimonials: (prev.testimonials || []).filter((_, i) => i !== idx) }));
+  };
+
+  // Remove an uploaded picture of a card/item: the site goes back to its original picture after Save.
+  const removeHomepageItemImage = (itemId) => {
+    setHomepageSaved(false);
+    setHomepageImages((prev) => { const next = { ...prev }; delete next[itemId]; return next; });
+    setHomepageImagePreviews((prev) => { const next = { ...prev }; delete next[itemId]; return next; });
+    setHomepageData((prev) => ({
+      ...prev,
+      items: { ...(prev.items || {}), [itemId]: { ...((prev.items || {})[itemId] || {}), image: "" } },
+    }));
   };
 
   const clearHomepagePendingImage = (id) => {
@@ -731,6 +743,7 @@ export default function AdminPage() {
     const file = e.target.files[0];
     if (file) {
       setImage(file);
+      setRemovedImageTileId(null);
       // Create preview
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -784,6 +797,7 @@ export default function AdminPage() {
       if (form.productType) {
         payload.meta = { ...(payload.meta || {}), productType: form.productType };
       }
+      if (editingId && removedImageTileId === editingId) payload.imageUrl = "";
       body = JSON.stringify(payload);
       headers['Content-Type'] = 'application/json';
     }
@@ -800,6 +814,7 @@ export default function AdminPage() {
         toast.success(editingId ? "Changes saved — live on the site." : "Created successfully.");
         setImage(null);
         setImagePreview(null);
+        setRemovedImageTileId(null);
         if (json.data) {
           setSelectedTile(json.data);
           const savedStatus = (json.data.status === "draft" || json.data.meta?.status === "draft" || json.data.meta?.published === false) ? "draft" : "active";
@@ -879,6 +894,7 @@ export default function AdminPage() {
     setNewLesson({ title: "", duration: "" });
     setImage(null);
     setImagePreview(null);
+    setRemovedImageTileId(null);
   };
 
   // Quick 1-click toggle between Live (Active) and Draft
@@ -1418,6 +1434,23 @@ export default function AdminPage() {
               });
             };
 
+            // Clear a slide's desktop picture (the slide itself stays; use "Remove" to delete the whole slide).
+            const removeBannerDesktopImage = (id) => {
+              setHomepageSaved(false);
+              clearHomepagePendingImage(id);
+              setHomepageData((prev) => {
+                const list = (Array.isArray(prev.slides) && prev.slides.length ? prev.slides : slides).map((x) => (x.id === id ? { ...x, image: "" } : x));
+                const next = { ...prev, slides: list };
+                if (next.items && typeof next.items === "object" && next.items[id]) {
+                  next.items = { ...next.items, [id]: { ...next.items[id], image: "" } };
+                }
+                const first = list[0]?.image || "";
+                next.bannerImage = first;
+                next.image = first;
+                return next;
+              });
+            };
+
             const updateBannerSlide = (id, patch) => {
               setHomepageSaved(false);
               setHomepageData((prev) => {
@@ -1511,6 +1544,15 @@ export default function AdminPage() {
                               onChange={(e) => { handleBannerImageSelect(s.id, e.target.files[0]); e.target.value = ""; }}
                             />
                           </label>
+                          {displayImg && (
+                            <button
+                              type="button"
+                              onClick={() => removeBannerDesktopImage(s.id)}
+                              style={{ marginLeft: 8, padding: "8px 14px", fontSize: 12, borderRadius: 6, border: "1px solid #c0392b", background: "#fff", color: "#c0392b", cursor: "pointer", fontWeight: 600 }}
+                            >
+                              Remove Image
+                            </button>
+                          )}
 
                           {(() => {
                             const mobileKey = `${s.id}__mobile`;
@@ -1742,6 +1784,11 @@ export default function AdminPage() {
                               {o.image || preview ? "Replace Image" : "Upload Image"}
                               <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => handleHomepageImageSelect(item.id, e.target.files[0])} />
                             </label>
+                            {(preview || o.image) && (
+                              <button type="button" onClick={() => removeHomepageItemImage(item.id)} style={{ padding: "8px 14px", background: "#fff", color: "#c0392b", border: "1px solid #c0392b", borderRadius: 4, cursor: "pointer", fontSize: 12, fontWeight: 600 }}>
+                                Remove Image
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -2020,7 +2067,14 @@ export default function AdminPage() {
                       🖼️ Click to Upload Image
                       <input type="file" accept="image/*" onChange={handleImageChange} style={{ display: "none" }} />
                     </label>
-                    {image && <p style={{ margin: 0, fontSize: 11, color: "#E07B39", fontWeight: 600 }}>✓ Image selected: {image.name}</p>}
+                    {image && (
+                      <p style={{ margin: 0, fontSize: 11, color: "#E07B39", fontWeight: 600 }}>
+                        ✓ Image selected: {image.name}{" "}
+                        <button type="button" onClick={() => { setImage(null); setImagePreview(null); }} style={{ marginLeft: 6, padding: "3px 10px", background: "#fff", color: "#c0392b", border: "1px solid #c0392b", borderRadius: 4, cursor: "pointer", fontSize: 11, fontWeight: 600 }}>
+                          Remove Image
+                        </button>
+                      </p>
+                    )}
                   </div>
 
                   {/* Submit Button */}
@@ -2532,9 +2586,25 @@ export default function AdminPage() {
                   ) : selectedTile?.imageUrl ? (
                     <>
                       <p style={{ margin: "0 0 8px 0", fontSize: 12, color: "#64748b", fontWeight: 500 }}>Current Image:</p>
-                      <div style={{ width: "100%", maxHeight: 160, display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden", borderRadius: 6 }}>
-                        <CardThumbnail src={resolveImageUrl(selectedTile.imageUrl)} alt="current" />
-                      </div>
+                      {removedImageTileId === editingId ? (
+                        <p style={{ margin: "8px 0", fontSize: 12, color: "#991b1b", fontWeight: 600 }}>
+                          Image will be removed when you save.{" "}
+                          <button type="button" onClick={() => setRemovedImageTileId(null)} style={{ padding: "2px 8px", border: "1px solid #ddd", background: "#fff", borderRadius: 4, cursor: "pointer", fontSize: 11 }}>Undo</button>
+                        </p>
+                      ) : (
+                        <>
+                          <div style={{ width: "100%", maxHeight: 160, display: "flex", justifyContent: "center", alignItems: "center", overflow: "hidden", borderRadius: 6 }}>
+                            <CardThumbnail src={resolveImageUrl(selectedTile.imageUrl)} alt="current" />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setRemovedImageTileId(editingId)}
+                            style={{ marginTop: 8, padding: "4px 10px", background: "#fee2e2", color: "#991b1b", border: "none", borderRadius: 4, cursor: "pointer", fontSize: 11, fontWeight: 600 }}
+                          >
+                            ✕ Remove Image
+                          </button>
+                        </>
+                      )}
                     </>
                   ) : (
                     <p style={{ margin: "16px 0", fontSize: 12, color: "#94a3b8" }}>No image uploaded yet</p>

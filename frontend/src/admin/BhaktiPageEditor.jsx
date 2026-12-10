@@ -182,7 +182,7 @@ function Field({ label, hint, value, defaultValue, onChange, textarea, allowClea
   );
 }
 
-function ImagePicker({ label, hint, src, onPick, hasNew }) {
+function ImagePicker({ label, hint, src, onPick, hasNew, onRemove }) {
   return (
     <div>
       <label style={{ display: "block", marginBottom: 4, fontSize: 11, fontWeight: 600, color: "#4A0B1D" }}>{label}</label>
@@ -193,6 +193,11 @@ function ImagePicker({ label, hint, src, onPick, hasNew }) {
             {hasNew ? "Replace again" : "Replace Image"}
             <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
+          {onRemove && (
+            <button type="button" onClick={onRemove} style={{ marginLeft: 8, padding: "8px 14px", background: "#fff", color: "#c0392b", border: "1px solid #c0392b", borderRadius: 4, cursor: "pointer", fontSize: 12, fontWeight: 600 }}>
+              Remove Image
+            </button>
+          )}
           {hasNew && <span style={{ marginLeft: 10, fontSize: 11, color: "#2e7d32", fontWeight: 600 }}>New image selected — click Save to publish</span>}
           {hint && <p style={{ margin: "6px 0 0", fontSize: 11, color: "#8a7a7e" }}>{hint}</p>}
         </div>
@@ -313,6 +318,15 @@ export default function BhaktiPageEditor() {
     reader.readAsDataURL(optimized);
   };
 
+  // Remove an uploaded picture: the page goes back to its original picture (or none) after Save.
+  const hasUploaded = (itemKey) => !!images[itemKey] || !!items[itemKey]?.image;
+  const removeImage = (itemKey) => {
+    if (!window.confirm("Remove this image? It disappears from the page after you click Save.")) return;
+    setImages((p) => { const n = { ...p }; delete n[itemKey]; return n; });
+    setPreviews((p) => { const n = { ...p }; delete n[itemKey]; return n; });
+    setDraft((d) => ({ ...d, items: { ...(d.items || {}), [itemKey]: { ...((d.items || {})[itemKey] || {}), image: "" } } }));
+  };
+
   const imageSrc = (itemKey, defaultImage) => {
     if (previews[itemKey]) return previews[itemKey];
     const up = items[itemKey]?.image;
@@ -415,6 +429,7 @@ export default function BhaktiPageEditor() {
                 src={imageSrc(bhaktiImageKey(tab.key, tab.image.id), defaults.image)}
                 hasNew={!!images[bhaktiImageKey(tab.key, tab.image.id)]}
                 onPick={(file) => pickImage(bhaktiImageKey(tab.key, tab.image.id), file)}
+                onRemove={hasUploaded(bhaktiImageKey(tab.key, tab.image.id)) ? () => removeImage(bhaktiImageKey(tab.key, tab.image.id)) : undefined}
               />
             )}
           </div>
@@ -478,6 +493,7 @@ export default function BhaktiPageEditor() {
                         src={imageSrc(itemKey, e.image)}
                         hasNew={!!images[itemKey]}
                         onPick={(file) => pickImage(itemKey, file)}
+                        onRemove={hasUploaded(itemKey) ? () => removeImage(itemKey) : undefined}
                       />
                     )}
                   </div>

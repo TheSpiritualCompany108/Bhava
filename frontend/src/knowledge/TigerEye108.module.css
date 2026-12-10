@@ -674,7 +674,7 @@
 
 .productImagePlaceholder {
   height: 200px;
-  background: linear-gradient(135deg, #4A0B1D 0%, #5C1226 100%);
+  background: #FEFCF8;
   display: flex;
   align-items: center;
   justify-content: center;
