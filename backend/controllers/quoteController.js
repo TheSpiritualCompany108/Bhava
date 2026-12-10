@@ -151,7 +151,7 @@ export const getShareCardImage = async (req, res, next) => {
     if (!quote) return res.status(404).json({ success: false, message: "Quote not found" });
     const { renderQuoteCard } = await import("../utils/quoteCard.js");
     const png = await renderQuoteCard(quote.text, quote.ref, await getReflectionPhotoUrl());
-    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Content-Type", "image/jpeg");
     // Same quote always yields the same image, so it can be cached hard
     // Includes the admin-managed reflection photo, so don't cache it for long
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
@@ -193,7 +193,7 @@ export const getSharePage = async (req, res, next) => {
 <meta property="og:description" content="${escapeHtml(desc)}" />
 <meta property="og:url" content="${escapeHtml(pageUrl)}" />
 <meta property="og:image" content="${escapeHtml(imageUrl)}" />
-<meta property="og:image:type" content="image/png" />
+<meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 <meta name="twitter:card" content="summary_large_image" />

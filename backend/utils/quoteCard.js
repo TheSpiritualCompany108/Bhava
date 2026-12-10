@@ -79,7 +79,7 @@ function roundedRect(ctx, x, y, w, h, r) {
 }
 
 /**
- * Render the "Today's Reflection" share card as a PNG (1200x630, the size
+ * Render the "Today's Reflection" share card as a PNG (1200x630 JPEG, the size
  * WhatsApp / Facebook / X use for large link previews).
  * Same design as the in-page share popup: dark frame, cream card with border,
  * maroon quote, divider, reference and the BHAVA: logo.
@@ -201,5 +201,6 @@ export async function renderQuoteCard(quoteText, refText, photoUrl) {
   ctx.fillStyle = "#E07820";
   ctx.fillText(":", x + bhavaW + 4, midY);
 
-  return canvas.toBuffer("image/png");
+  // JPEG, not PNG: with the photo a PNG is ~760 KB and WhatsApp drops previews for images over ~300 KB
+  return canvas.toBuffer("image/jpeg", 80);
 }
