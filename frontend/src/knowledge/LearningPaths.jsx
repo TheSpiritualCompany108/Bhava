@@ -23,6 +23,7 @@ function LearningPaths() {
   const trackRef = useRef(null);
   const [scrollPos, setScrollPos] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [canScroll, setCanScroll] = useState(false); // true only when the cards don't all fit on screen
   const [paths, setPaths] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -73,13 +74,23 @@ function LearningPaths() {
   const scrollLeft  = () => trackRef.current?.scrollBy({ left: -340, behavior: "smooth" });
   const scrollRight = () => trackRef.current?.scrollBy({ left: 340,  behavior: "smooth" });
 
+  // Arrows are only needed when the cards overflow the row; re-check on resize and when cards change.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const check = () => setCanScroll(el.scrollWidth > el.clientWidth + 1);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [paths.length]);
+
   const atStart = scrollPos === 0;
   const atEnd   = scrollPos >= 0.99;
 
   // Left arrow: visible only when hovered AND user has scrolled right at least once
-  const showLeft  = isHovered && !atStart;
+  const showLeft  = isHovered && canScroll && !atStart;
   // Right arrow: visible only when hovered AND not at the end
-  const showRight = isHovered && !atEnd;
+  const showRight = isHovered && canScroll && !atEnd;
 
   return (
     <section className={styles.section}>
