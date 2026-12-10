@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Quote from "../models/Quote.js";
+import HomepageSection from "../models/HomepageSection.js";
 import { asString } from "../utils/security.js";
 
 export const createQuote = async (req, res, next) => {
@@ -132,15 +133,28 @@ function publicBase(req) {
   return `${req.protocol}://${req.get("host")}`;
 }
 
+/** The "Today's Reflection" picture: what the admin uploaded on the Bhakti page, else the site's default one. */
+async function getReflectionPhotoUrl() {
+  try {
+    const doc = await HomepageSection.findOne({ key: "bhaktiPage" }).lean();
+    const uploaded = doc?.data?.items?.reflection__main?.image;
+    if (typeof uploaded === "string" && /^https:\/\//i.test(uploaded)) return uploaded;
+  } catch {
+    /* fall through to the default picture */
+  }
+  return `${SITE_URL}/krishna02.webp`;
+}
+
 export const getShareCardImage = async (req, res, next) => {
   try {
     const quote = await resolveShareQuote(req);
     if (!quote) return res.status(404).json({ success: false, message: "Quote not found" });
     const { renderQuoteCard } = await import("../utils/quoteCard.js");
-    const png = await renderQuoteCard(quote.text, quote.ref);
+    const png = await renderQuoteCard(quote.text, quote.ref, await getReflectionPhotoUrl());
     res.setHeader("Content-Type", "image/png");
     // Same quote always yields the same image, so it can be cached hard
-    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
+    // Includes the admin-managed reflection photo, so don't cache it for long
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
     res.send(png);
   } catch (err) {
     next(err);
