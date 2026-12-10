@@ -705,7 +705,7 @@ function ProductDetailInner({ slug }) {
                 note: "A calm start to the day",
               },
               {
-                src: "/incense.jpeg",
+                src: "/incense.webp",
                 alt: "Incense rising during a quiet ritual",
                 caption: "Fragrance & presence",
                 note: "Let the smoke settle the mind",

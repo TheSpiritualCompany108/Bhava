@@ -13,21 +13,21 @@ const fallbackCards = [
     title: "Vedic Incense Series",
     // badgeText: "₹1,299",
     summary: "Hand-rolled using 16th-century temple recipes, infused with Himalayan herbs and sacred mantras.",
-    imageUrl: "/uploads/Products/Home Page Incense.png",
+    imageUrl: "/uploads/Products/Home Page Incense.webp",
   },
   {
     _id: 1,
     title: "Sacred Sambrani Cups",
     // badgeText: "₹899",
     summary: "Purified resin sambrani with aromatic woods, perfect for daily pujas and sacred rituals.",
-    imageUrl: "/uploads/Products/Home Page Sambrani.png",
+    imageUrl: "/uploads/Products/Home Page Sambrani.webp",
   },
   {
     _id: 2,
     title: "Rudraksha Japa Mala",
     // badgeText: "₹749",
     summary: "Crafted from 108 medicinal herbs, each stick carries the blessing of traditional temple practitioners.",
-    imageUrl: "/uploads/Products/Home Page mala.png",
+    imageUrl: "/uploads/Products/Home Page mala.webp",
   },
 ];
 

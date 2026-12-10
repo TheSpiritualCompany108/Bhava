@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { put } from "@vercel/blob";
+import sharp from "sharp";
 import { detectFileType } from "./security.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -26,15 +27,29 @@ export async function uploadToBlob(file, folder = "tiles", { kind = "image" } = 
       .filter(Boolean)
       .join("/") || "tiles";
 
-  const safeName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.${detected.ext}`;
+  // Convert every uploaded image to WebP before storing it.
+  let outBuffer = file.buffer;
+  let outExt = detected.ext;
+  let outMime = detected.mime;
+  if (kind === "image" && detected.mime !== "image/webp") {
+    try {
+      outBuffer = await sharp(file.buffer, { animated: true }).rotate().webp({ quality: 85 }).toBuffer();
+      outExt = "webp";
+      outMime = "image/webp";
+    } catch {
+      throw Object.assign(new Error("Could not convert image to WebP."), { status: 415 });
+    }
+  }
+
+  const safeName = `${Date.now()}-${Math.round(Math.random() * 1e9)}.${outExt}`;
 
   // If Vercel Blob token is configured, use Vercel Blob
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     try {
       const filename = `${safeFolder}/${safeName}`;
-      const blob = await put(filename, file.buffer, {
+      const blob = await put(filename, outBuffer, {
         access: "public",
-        contentType: detected.mime,
+        contentType: outMime,
         addRandomSuffix: true,
       });
       return blob.url;
@@ -51,6 +66,6 @@ export async function uploadToBlob(file, folder = "tiles", { kind = "image" } = 
 
   const targetPath = path.join(uploadsDir, safeName);
 
-  await fs.promises.writeFile(targetPath, file.buffer);
+  await fs.promises.writeFile(targetPath, outBuffer);
   return `/uploads/${safeFolder}/${safeName}`;
 }

@@ -84,7 +84,7 @@ async function buildBrandedQrCard(targetUrl, displayPath, fragranceLabel = "") {
 
   const [qrImg, logoImg] = await Promise.all([
     loadImage(qrDataUrl),
-    loadImage("/bhava-icon.png"),
+    loadImage("/bhava-icon.webp"),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -145,7 +145,7 @@ async function buildBrandedQrCard(targetUrl, displayPath, fragranceLabel = "") {
   ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
 
   // Bhava logo in QR center — cream badge (#FFF8F0) + clear black PNG bg
-  // bhava-icon.png is 400×573 (taller than wide) — never force a square draw box
+  // bhava-icon.webp is 400×573 (taller than wide) — never force a square draw box
   const badgeR = 56;
   const maxLogo = badgeR * 1.55;
   const clearLogo = logoOnClear(logoImg);
