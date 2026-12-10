@@ -24,6 +24,19 @@
   letter-spacing: -0.02em;
 }
 
+/* Beats the global h2[class*="title"] orange rule in index.css */
+.section h2.title {
+  color: #4A0B1D;
+}
+
+/* "Grow Closer to God" — smaller, italic, like the other italic taglines on the site */
+.titleTagline {
+  font-size: 0.62em;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -88,20 +101,21 @@
 .exploreBtn {
   margin-top: 24px;
   align-self: flex-start;
-  background: #e07b39;
+  background: #4a0b1d;
   color: #fff;
-  border: none;
+  border: 1.5px solid #4a0b1d;
   border-radius: 999px;
   padding: 12px 28px;
   font-size: 14px;
   font-weight: 700;
   font-family: "Neue Haas Grotesk", Inter, sans-serif;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .exploreBtn:hover {
-  background: #c0671e;
+  background: #fff;
+  color: #4a0b1d;
 }
 
 @media (max-width: 900px) {

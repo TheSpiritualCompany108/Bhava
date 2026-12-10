@@ -10,6 +10,7 @@
     "test:catalog": "node test-catalog.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@vercel/blob": "^2.6.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",

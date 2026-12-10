@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import styles from "./TigerEye108.module.css";
+import useBhaktiContent from "./bhaktiContent";
 
 function TigerEye108() {
   const navigate = useNavigate();
+  const { tigerEyeCollection: collection } = useBhaktiContent();
   const location = useLocation();
   const [selectedTile, setSelectedTile] = useState(null);
   const [activeTab, setActiveTab] = useState(0);
@@ -127,35 +129,7 @@ function TigerEye108() {
     },
   ];
 
-  const products = [
-    {
-      name: "Tiger Eye Mala — 108 Beads",
-      tagline: "The Complete Sacred Discipline Tool",
-      description: "Authentic 108-bead Tiger Eye mala, hand-knotted with red thread. Each bead is 8mm, natural stone. Comes with a ritual activation guide and silk pouch.",
-      benefit: "For the seeker who commits to daily japa and sadhana.",
-      price: "Sacred Investment",
-      to: `/contact?subject=${encodeURIComponent("Tiger Eye Mala - 108 Beads")}`,
-      cta: "Enquire Now",
-    },
-    {
-      name: "Tiger Eye Bracelet — 27 Beads",
-      tagline: "Discipline on Your Wrist",
-      description: "27-bead Tiger Eye bracelet (27 × 4 = 108). Wearable throughout the day as a constant reminder of your sankalpa and dharmic intention.",
-      benefit: "For the modern devotee — office, travel, everywhere.",
-      price: "Daily Anchor",
-      to: "/product/tiger-eye-bracelet",
-      cta: "Explore This Tool",
-    },
-    {
-      name: "108 Ritual Starter Kit",
-      tagline: "Your Complete Sacred Discipline System",
-      description: "Includes: Tiger Eye pocket stone, 108-page guided sadhana journal, incense set (108 sticks), ritual activation card, and The Spiritual Company seal.",
-      benefit: "For the seeker beginning the path of structured devotion.",
-      price: "Complete System",
-      to: `/contact?subject=${encodeURIComponent("108 Ritual Starter Kit")}`,
-      cta: "Enquire Now",
-    },
-  ];
+  const products = collection.list;
 
   return (
     <div className={styles.tigerEyePage}>
@@ -401,8 +375,8 @@ function TigerEye108() {
               ))}
             </div>
 
-            <div className={styles.tabContent} style={{ borderTop: `3px solid ${contentPillars[activeTab].color}` }}>
-              <h3 className={styles.tabContentTitle} style={{ color: contentPillars[activeTab].color }}>
+            <div className={styles.tabContent}>
+              <h3 className={styles.tabContentTitle}>
                 {contentPillars[activeTab].title}
               </h3>
               <p className={styles.tabContentDescription}>{contentPillars[activeTab].description}</p>
@@ -421,13 +395,11 @@ function TigerEye108() {
       {/* ── Products ── */}
       <section className={styles.productsSection}>
         <div className={styles.container}>
-          <p className={styles.eyebrowCenter}>Sacred Tools</p>
+          <p className={styles.eyebrowCenter}>{collection.eyebrow}</p>
           <h2 className={styles.collectionHeading}>
-            The <span className={styles.gold}>Tiger Eye Collection</span>
+            {collection.headingPrefix} <span className={styles.gold}>{collection.headingAccent}</span>
           </h2>
-          <p className={styles.sectionSubtitle}>
-            Not merchandise. Sacred instruments for the disciplined path.
-          </p>
+          <p className={styles.sectionSubtitle}>{collection.subtitle}</p>
 
           <div className={styles.productsGrid}>
             {products.map((product, i) => (
@@ -440,7 +412,9 @@ function TigerEye108() {
                   <h3 className={styles.productName}>{product.name}</h3>
                   <p className={styles.productDesc}>{product.description}</p>
                   <p className={styles.productBenefit}>{product.benefit}</p>
-                  <button type="button" className={styles.productBtn} onClick={() => navigate(product.to)}>{product.cta}</button>
+                  {product.route && (
+                    <button type="button" className={styles.productBtn} onClick={() => navigate(product.route)}>{product.cta}</button>
+                  )}
                 </div>
               </div>
             ))}

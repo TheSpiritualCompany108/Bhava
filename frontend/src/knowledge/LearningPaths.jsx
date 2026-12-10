@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./LearningPaths.module.css";
-import { getDisplayTitle, getSubtitle } from "../utils/categoryMapping";
+import useBhaktiContent from "./bhaktiContent";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const learningPathRoutes = [
@@ -17,6 +17,8 @@ export const learningPathRoutes = [
 const CATEGORY = "Paths of Dharmic";
 
 function LearningPaths() {
+  const { tileSections } = useBhaktiContent();
+  const sectionText = tileSections[CATEGORY];
   const navigate = useNavigate();
   const trackRef = useRef(null);
   const [scrollPos, setScrollPos] = useState(0);
@@ -86,8 +88,8 @@ function LearningPaths() {
       {/* Header — arrows removed from here */}
       <div className={styles.header}>
         <div>
-          <h2 className={styles.heading}>{getDisplayTitle(CATEGORY)}</h2>
-          <p className={styles.subheading}>{getSubtitle(CATEGORY)}</p>
+          <h2 className={styles.heading}>{sectionText.title}</h2>
+          <p className={styles.subheading}>{sectionText.subtitle}</p>
         </div>
       </div>
 

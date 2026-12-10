@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import styles from "./TrendingTeaching.module.css";
 import TrendingDetail from "./TrendingDetail";
-import { getDisplayTitle, getSubtitle } from "../utils/categoryMapping";
+import useBhaktiContent from "./bhaktiContent";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const trendingRoutes = [
@@ -12,6 +12,8 @@ export const trendingRoutes = [
 const CATEGORY = "Sacred Wisdom";
 
 function TrendingTeachings() {
+  const { tileSections } = useBhaktiContent();
+  const sectionText = tileSections[CATEGORY];
   const navigate = useNavigate();
   const trackRef = useRef(null);
   const [scrollPos, setScrollPos] = useState(0);
@@ -85,9 +87,9 @@ function TrendingTeachings() {
       {/* Header */}
       <div className={styles.trendingHeader}>
         <div>
-          <h2 className={styles.trendingHeading}>{getDisplayTitle(CATEGORY)}</h2>
+          <h2 className={styles.trendingHeading}>{sectionText.title}</h2>
           <p className={styles.trendingSubheading}>
-            {getSubtitle(CATEGORY)}
+            {sectionText.subtitle}
           </p>
         </div>
       </div>

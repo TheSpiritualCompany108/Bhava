@@ -82,7 +82,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 7rem;
   font-weight: 800;
-  color: var(--te-gold-bright);
+  color: #ffffff;
   line-height: 1;
   letter-spacing: -2px;
 }
@@ -113,7 +113,7 @@
 }
 
 .heroSubtitle em {
-  color: var(--te-gold);
+  color: #ffffff;
   font-style: italic;
 }
 
@@ -258,7 +258,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 2.2rem;
   font-weight: 400;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   line-height: 1.3;
   letter-spacing: -0.3px;
 }
@@ -343,7 +343,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 1.9rem;
   font-weight: 700;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   margin-bottom: 14px;
   letter-spacing: -0.2px;
 }
@@ -383,7 +383,7 @@
 }
 
 .factList li strong {
-  color: var(--te-dark-green);
+  color: #4A0B1D;
 }
 
 .factIcon {
@@ -452,7 +452,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   margin-bottom: 12px;
   line-height: 1.3;
 }
@@ -524,7 +524,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 1.2rem;
   font-weight: 700;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   margin-bottom: 12px;
 }
 
@@ -545,14 +545,14 @@
 
 .ritualNote p {
   font-size: 0.97rem;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   line-height: 1.7;
   font-family: 'Canela', Cormorant, serif;
   margin: 0;
 }
 
 .ritualNote em {
-  color: var(--te-gold-bright);
+  color: #4A0B1D;
 }
 
 /* ── Content Pillars with Tabs ── */
@@ -598,14 +598,14 @@
 
 .tabBtnActive {
   background: #FEFCF8;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   font-weight: 700;
 }
 
 .tabContent {
   background: #FEFCF8;
   border: 1px solid rgba(198, 161, 74, 0.15);
-  border-top: none;
+  border-top: 3px solid #4A0B1D;
   border-radius: 0 0 12px 12px;
   padding: 32px 36px;
 }
@@ -614,6 +614,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 1.5rem;
   font-weight: 700;
+  color: #4A0B1D;
   margin-bottom: 12px;
 }
 
@@ -679,6 +680,15 @@
   justify-content: center;
 }
 
+.productImagePlaceholder { overflow: hidden; }
+
+.productImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .productStoneIcon {
   font-size: 4rem;
   opacity: 0.85;
@@ -705,7 +715,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 1.3rem;
   font-weight: 700;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   margin-bottom: 10px;
   line-height: 1.3;
 }
@@ -721,7 +731,7 @@
 
 .productBenefit {
   font-size: 0.82rem;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   font-style: italic;
   margin-bottom: 18px;
   font-family: 'Canela', Cormorant, serif;
@@ -729,25 +739,27 @@
 
 .productBtn {
   background: transparent;
-  border: 1.5px solid var(--te-gold);
-  color: var(--te-gold);
+  border: 1.5px solid #4A0B1D;
+  color: #4A0B1D;
   padding: 10px 0;
   border-radius: 999px;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   font-family: 'Neue Haas Grotesk', Inter, sans-serif;
   transition: all 0.3s ease;
 }
 
 .productBtn:hover {
-  background: rgba(198, 161, 74, 0.1);
+  background: #4A0B1D;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(74, 11, 29, 0.25);
   transform: translateY(-2px);
 }
 
 /* ── Tribe Section ── */
 .tribeSection {
-  background: linear-gradient(135deg, #0F1413 0%, #1E3A2F 60%, #2C4A1E 100%);
+  background: linear-gradient(135deg, #36081A 0%, #4A0B1D 50%, #5C1226 100%);
   padding: 80px 20px;
 }
 
@@ -776,7 +788,7 @@
 }
 
 .tribeSubtext em {
-  color: var(--te-gold);
+  color: #ffffff;
   font-style: italic;
 }
 
@@ -797,7 +809,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 2.8rem;
   font-weight: 800;
-  color: var(--te-gold-bright);
+  color: #ffffff;
   line-height: 1;
 }
 
@@ -821,7 +833,7 @@
   font-family: 'Canela', Cormorant, serif;
   font-size: 2.4rem;
   font-weight: 700;
-  color: var(--te-dark-green);
+  color: #4A0B1D;
   margin-bottom: 16px;
   letter-spacing: -0.3px;
 }
@@ -841,14 +853,23 @@
   flex-wrap: wrap;
 }
 
+.ctaButtons .btnPrimary,
 .ctaButtons .btnSecondary {
-  color: var(--te-dark-green);
-  border-color: rgba(30, 58, 47, 0.3);
+  background: transparent;
+  color: #4A0B1D;
+  border: 1.5px solid #4A0B1D;
+  box-shadow: none;
+  font-weight: 700;
 }
 
+.ctaButtons .btnPrimary:hover,
 .ctaButtons .btnSecondary:hover {
-  border-color: var(--te-gold);
-  color: var(--te-gold);
+  background: #4A0B1D;
+  color: #ffffff;
+  border-color: #4A0B1D;
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(74, 11, 29, 0.25);
 }
 
 /* ── Responsive ── */
@@ -986,4 +1007,42 @@
   .systemContent p {
     font-size: 14px;
   }
+}
+
+/* ── Hero CTA buttons: white outline, fill white on hover ── */
+.heroCtas .btnPrimary,
+.heroCtas .btnSecondary {
+  background: transparent;
+  color: #ffffff;
+  border: 1.5px solid #ffffff;
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.heroCtas .btnPrimary:hover,
+.heroCtas .btnSecondary:hover {
+  background: #ffffff;
+  color: #4A0B1D;
+  border-color: #ffffff;
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(255, 255, 255, 0.2);
+}
+
+/* "The 108-Second Ritual" heading — brand maroon (beats the global orange h2 rule) */
+.ritualSection h2.sectionTitle,
+.ritualSection h2.sectionTitle .gold {
+  color: #4A0B1D;
+}
+
+/* "The 4 Content Pillars" heading — brand maroon (beats the global orange h2 rule) */
+.contentPillarsSection h2.sectionTitle,
+.contentPillarsSection h2.sectionTitle .gold {
+  color: #4A0B1D;
+}
+
+/* "The 6 Strategic Pillars" heading — brand maroon (beats the global orange h2 rule) */
+.pillarsSection h2.sectionTitle,
+.pillarsSection h2.sectionTitle .gold {
+  color: #4A0B1D;
 }

@@ -35,7 +35,7 @@
 }
 
 .highlight {
-  color: #e07b39;
+  color: #4a0b1d;
 }
 
 .wisdomSliderWrapper {
@@ -335,4 +335,10 @@
   .wisdomCardBackOverlay {
     padding: 36px 16px 18px;
   }
+}
+
+/* Beat the global h1[class*="sectionTitle"] orange rule */
+.sacredCollectionSection h1.sectionTitle,
+.sacredCollectionSection h1.sectionTitle .highlight {
+  color: #4a0b1d;
 }
