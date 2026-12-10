@@ -57,7 +57,7 @@ function escapeHtml(s) {
 
 async function logoDataUrl() {
   try {
-    const res = await fetch(`${window.location.origin}/bhava-icon.png`);
+    const res = await fetch(`${window.location.origin}/bhava-icon.webp`);
     if (!res.ok) throw new Error("logo fetch failed");
     const blob = await res.blob();
     return await new Promise((resolve, reject) => {
@@ -67,7 +67,7 @@ async function logoDataUrl() {
       reader.readAsDataURL(blob);
     });
   } catch {
-    return `${window.location.origin}/bhava-icon.png`;
+    return `${window.location.origin}/bhava-icon.webp`;
   }
 }
 

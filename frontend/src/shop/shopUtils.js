@@ -21,7 +21,7 @@ export const imgWebpSrc = (url) => {
   if (/\.svg($|\?)/i.test(src) || /\.webp($|\?)/i.test(src)) return "";
   if (!/^\/(Products|Daily%20Practices|Explore%20Sacred%20Wisdom|Timeless%20Wisdom)\//i.test(src)
     && !/^\/[A-Za-z0-9 _%-]+\.(jpe?g|png|gif)($|\?)/i.test(src)) {
-    // allow root public files like /incense.jpeg and /Products/...
+    // allow root public files like /incense.webp and /Products/...
     if (!src.startsWith("/Products/") && !/^\/[^/]+\.(jpe?g|png|gif)($|\?)/i.test(src)) return "";
   }
   return src.replace(/\.(jpe?g|png|gif)($|\?)/i, ".webp$2");
@@ -509,14 +509,14 @@ export function bundleThumbImage(_catalog, b) {
     return "/Products/Home Page Sambrani.webp";
   }
   if (hasCones && !hasSticks && !hasBamboo) {
-    return "/Products/Format Incense Cones.jpg";
+    return "/Products/Format Incense Cones.webp";
   }
   if (hasBamboo && !hasSticks) {
-    return "/Products/Format Bamboo-less Incense.jpg";
+    return "/Products/Format Bamboo-less Incense.webp";
   }
   if (hasSticks && hasBamboo) {
     // Classic Pair etc. — format art, not Discovery/Pure Ritual packshots
-    return "/Products/Format Incense Sticks.jpg";
+    return "/Products/Format Incense Sticks.webp";
   }
   if (hasSticks || group.includes("incense") || group.includes("ritual")) {
     return "/Products/Home Page Incense.webp";

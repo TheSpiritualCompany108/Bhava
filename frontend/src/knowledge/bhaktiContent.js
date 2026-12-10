@@ -94,7 +94,7 @@ export const BHAKTI_DEFAULTS = {
           "Sacred mantra teachings & 108 philosophy",
           "Community of devoted seekers",
         ],
-        image: "/Sacred Mission.png",
+        image: "/Sacred Mission.webp",
         color: "#4A0B1D",
         description:
           "108 appears in the distance between the Earth and Sun, in the 108 Upanishads, 108 sacred sites, 108 beads of the mala — it is the universe's ordering frequency. Tiger Eye is the stone of the disciplined warrior.",

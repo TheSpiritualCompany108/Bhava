@@ -17,12 +17,12 @@ export const SEED_CATEGORIES = [
 ];
 
 const IMG = {
-  sticks: "/Products/Home Page Incense.png",
-  bambooless: "/Products/Product Incense 2.png",
-  cones: "/Products/Product Incense 3.png",
-  sambrani: "/Products/Home Page Sambrani.png",
-  camphor: "/Products/Product Sambrani 2.png",
-  bracelet: "/Products/Home Page mala.png",
+  sticks: "/Products/Home Page Incense.webp",
+  bambooless: "/Products/Product Incense 2.webp",
+  cones: "/Products/Product Incense 3.webp",
+  sambrani: "/Products/Home Page Sambrani.webp",
+  camphor: "/Products/Product Sambrani 2.webp",
+  bracelet: "/Products/Home Page mala.webp",
 }; // placeholders — final packshot photography pending
 
 const variants = (mode, prefixOrSkus) =>
@@ -127,7 +127,7 @@ export const SEED_PRODUCTS = [
       intention: "I choose love, healing and harmony in all my relationships.",
       cross: ["sacred-notes-discovery", "pure-ritual-single"],
       bundle: "the-personal-ritual-pair",
-      image: "/Products/Product mala 1.png",
+      image: "/Products/Product mala 1.webp",
     },
   ].map((b, i) => ({
     ...base, slug: b.slug, name: b.name, category: "sacred-beads", price: 1101, mode: "none", sortOrder: 10 + i, format: "Bracelet",

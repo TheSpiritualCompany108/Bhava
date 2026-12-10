@@ -8,7 +8,7 @@ await mongoose.connect(process.env.MONGODB_URL);
 
 const updates = [
   { slug: "freshwater-pearl-bracelet", $set: { price: 1101 } },
-  { slug: "rose-quartz-rhodonite-bracelet", $set: { image: "/Products/Product mala 1.png", price: 1101 } },
+  { slug: "rose-quartz-rhodonite-bracelet", $set: { image: "/Products/Product mala 1.webp", price: 1101 } },
 ];
 
 for (const u of updates) {

@@ -194,7 +194,7 @@ assert.equal(cat.products.find((p) => p.slug === "sacred-notes-discovery").conte
 ok("storefront API serves DB products + 30 bundles with computed prices");
 
 // Admin create / validate / edit
-const newP = { slug: "test-incense", name: "Test Incense", category: "incense-sticks", price: 199, mode: "single", status: "active", variants: [{ key: "guggal", sku: "TST-GUG" }, { key: "oud", sku: "TST-OUD" }], tagline: "t", description: "d", packQuantity: "10 sticks", image: "/Products/Home Page Incense.png" };
+const newP = { slug: "test-incense", name: "Test Incense", category: "incense-sticks", price: 199, mode: "single", status: "active", variants: [{ key: "guggal", sku: "TST-GUG" }, { key: "oud", sku: "TST-OUD" }], tagline: "t", description: "d", packQuantity: "10 sticks", image: "/Products/Home Page Incense.webp" };
 let r = await call(cc.createProduct, { body: newP });
 assert.equal(r.status, 201, JSON.stringify(r.body));
 assert.equal(await stockOf("TST-GUG"), 0); assert.equal(await stockOf("TST-OUD"), 0);
