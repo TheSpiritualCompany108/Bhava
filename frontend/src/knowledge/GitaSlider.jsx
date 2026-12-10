@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import styles from "./GitaSlider.module.css";
 import { getTodaysQuote } from "./gitaQuotes";
+import useBhaktiContent from "./bhaktiContent";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
-const krishnaImage = "/krishna02.webp";
 
 /** Wrap text to fit within maxWidth on a canvas context */
 function wrapText(ctx, text, maxWidth) {
@@ -152,6 +152,7 @@ async function buildShareImage(quoteText, refText) {
 }
 
 function GitaSlider() {
+  const { reflection } = useBhaktiContent();
   const [shareOpen, setShareOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -176,6 +177,7 @@ function GitaSlider() {
         if (!cancelled && json?.success && Array.isArray(json.data) && json.data.length > 0) {
           setQuotes(
             json.data.map((q) => ({
+              id: q._id,
               reflection: q.reflection || "",
               text: q.text,
               ref: q.reference,
@@ -201,7 +203,15 @@ function GitaSlider() {
   }, [quotes]);
 
   const shareText = `"${quote.text}" — ${quote.ref}`;
-  const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+  // Link that WhatsApp / Facebook / X turn into a preview showing the quote card image.
+  // On the live site it is served from the site's own domain (/q/... -> api/q.js);
+  // on localhost there is no such function, so it points at the backend directly.
+  // Saved quotes get a short link by id; the built-in fallback quote carries its text in the link.
+  const isLocalHost = typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  const shareBase = typeof window !== "undefined" && !isLocalHost ? `${window.location.origin}/q` : `${API_BASE}/api/quotes`;
+  const shareUrl = quote.id
+    ? `${shareBase}/share/${quote.id}`
+    : `${shareBase}/share?t=${encodeURIComponent(quote.text)}&r=${encodeURIComponent(quote.ref)}`;
 
   const openShare = async () => {
     const blob = await buildShareImage(quote.text, quote.ref);
@@ -256,7 +266,7 @@ function GitaSlider() {
         <div className={styles.dailyReflectionGrid}>
           <div className={styles.quoteCard}>
             <div className={styles.quoteLeft}>
-              <div className={styles.quoteSectionLabel}>TODAY'S REFLECTION</div>
+              <div className={styles.quoteSectionLabel}>{reflection.label}</div>
               {quote.reflection && (
                 <p className={styles.reflectionText}>{quote.reflection}</p>
               )}
@@ -279,7 +289,7 @@ function GitaSlider() {
             </div>
 
             <div className={styles.quoteRight}>
-              <img className={styles.quoteImage} src={krishnaImage} alt="Lord Krishna" loading="lazy" decoding="async" />
+              <img className={styles.quoteImage} src={reflection.image} alt="Lord Krishna" loading="lazy" decoding="async" />
             </div>
           </div>
         </div>

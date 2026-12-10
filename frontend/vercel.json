@@ -19,6 +19,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/q/:p*", "destination": "/api/q?p=:p*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

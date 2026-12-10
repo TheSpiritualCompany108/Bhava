@@ -9,6 +9,7 @@ import { toast } from "./toast";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invalidateHomepageSection } from "../hooks/useHomepageSection";
+import BhaktiPageEditor from "./BhaktiPageEditor";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -1079,7 +1080,7 @@ export default function AdminPage() {
       `}</style>
       {/* TOP NAV */}
       <div className="adm-top" style={{ position: "fixed", top: 0, left: 0, right: 0, background: "#fff", borderBottom: "1px solid #e0e0e0", padding: "12px 20px", zIndex: 100, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0, color: "#4A0B1D" }}>Admin Dashboard - {section === "homepage" ? "Homepage" : section === "quotes" ? "Quotes" : section === "mantraAudio" ? "108-Day Mantra" : section === "dhyanAudio" ? "21-Day Dhyān" : section === "inventory" ? "Inventory" : section === "catalogProducts" ? "Catalogue" : section === "catalogBundles" ? "Collections" : section === "enquiries" ? "Enquiries" : section === "offers" ? "Offers & Donation" : activeCategory}</h2>
+        <h2 style={{ margin: 0, color: "#4A0B1D" }}>Admin Dashboard - {section === "homepage" ? "Homepage" : section === "bhakti" ? "Bhakti Page" : section === "quotes" ? "Quotes" : section === "mantraAudio" ? "108-Day Mantra" : section === "dhyanAudio" ? "21-Day Dhyān" : section === "inventory" ? "Inventory" : section === "catalogProducts" ? "Catalogue" : section === "catalogBundles" ? "Collections" : section === "enquiries" ? "Enquiries" : section === "offers" ? "Offers & Donation" : activeCategory}</h2>
         <button onClick={logout} style={{ padding: "8px 16px", background: "#E07B39", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer" }}>Logout</button>
       </div>
 
@@ -1108,6 +1109,7 @@ export default function AdminPage() {
         <ul style={{ listStyle: "none", padding: 0 }}>
           <li onClick={() => { setSection("homepage"); if (homepageTab === "productsBanner") setHomepageTab("heroBanner"); }} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "homepage" && homepageTab !== "productsBanner" ? "#E07B39" : 'transparent', color: section === "homepage" && homepageTab !== "productsBanner" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>🏠 Homepage</li>
           <li onClick={() => { setSection("homepage"); setHomepageTab("productsBanner"); }} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "homepage" && homepageTab === "productsBanner" ? "#E07B39" : 'transparent', color: section === "homepage" && homepageTab === "productsBanner" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>🛍️ Products Banner</li>
+          <li onClick={() => setSection("bhakti")} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "bhakti" ? "#E07B39" : 'transparent', color: section === "bhakti" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>🪷 Bhakti Page</li>
           <li onClick={() => setSection("quotes")} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "quotes" ? "#E07B39" : 'transparent', color: section === "quotes" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>📜 Quotes</li>
           <li onClick={() => setSection("mantraAudio")} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "mantraAudio" ? "#E07B39" : 'transparent', color: section === "mantraAudio" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>🎵 108-Day Mantra</li>
           <li onClick={() => setSection("dhyanAudio")} style={{ cursor: 'pointer', padding: "10px 12px", background: section === "dhyanAudio" ? "#E07B39" : 'transparent', color: section === "dhyanAudio" ? '#fff' : '#4A0B1D', borderRadius: 8, marginBottom: 6, fontSize: 13 }}>🧘 21-Day Dhyān</li>
@@ -1325,6 +1327,8 @@ export default function AdminPage() {
           })}
         </div>
       </main>
+      ) : section === "bhakti" ? (
+        <BhaktiPageEditor />
       ) : section === "homepage" ? (
       /* CENTER - HOMEPAGE CONTENT EDITOR */
       <main style={{ flex: 1, padding: "80px 20px 20px", overflowY: "auto", maxHeight: "100vh" }}>

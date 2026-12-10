@@ -8,6 +8,7 @@ import TempleTraditions from "./TempleTraditions";
 import MantrasPrayers from "./MantrasPrayers";
 import MeditationPractices from "./MeditationPractices";
 import FestivalCelebrations from "./FestivalCelebrations";
+import useBhaktiContent from "./bhaktiContent";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const wisdomRoutes = [
@@ -28,52 +29,7 @@ function visibleCountForWidth(w) {
   return 4;
 }
 
-const knowledgeCategories = [
-  {
-    id: 1,
-    title: "Puja Rituals",
-    description: "Learn the sacred art of worship, traditional puja vidhi, and daily ritual practices.",
-    route: "/knowledge/puja-rituals",
-    image: "./Explore Sacred Wisdom/Puja Rituals.webp",
-  },
-  {
-    id: 2,
-    title: "Vedic Scriptures",
-    description: "Dive deep into the Vedas, Upanishads, and Puranas with expert commentary and translations.",
-    route: "/knowledge/vedic-scriptures",
-    image: "./Explore Sacred Wisdom/Vedic Scriptures.webp",
-  },
-  {
-    id: 3,
-    title: "Temple Traditions",
-    description: "Learn the sacred rituals, architectural significance, and spiritual practices of ancient temples.",
-    route: "/knowledge/temple-traditions",
-    image: "./Explore Sacred Wisdom/Temple Traditions.webp",
-  },
-  {
-    id: 4,
-    title: "Mantras & Prayers",
-    description: "Discover the power of sacred mantras with proper pronunciation, meanings, and benefits.",
-    route: "/knowledge/mantras-prayers",
-    image: "./Explore Sacred Wisdom/Mantras & Prayers.webp",
-  },
-  {
-    id: 5,
-    title: "Meditation Practices",
-    description: "Master ancient meditation techniques from yoga traditions and spiritual lineages.",
-    route: "/knowledge/meditation-practices",
-    image: "./Explore Sacred Wisdom/Meditation Practices.webp",
-  },
-  {
-    id: 6,
-    title: "Festivals & Celebrations",
-    description: "Understand the spiritual significance and traditional observances of Hindu festivals.",
-    route: "/knowledge/festivals-celebrations",
-    image: "./Explore Sacred Wisdom/Festivals & Celebrations.webp",
-  },
-];
-
-function WisdomFlipCard({ category, width, navigate }) {
+function WisdomFlipCard({ category, width, navigate, buttonText }) {
   const [flipped, setFlipped] = useState(false);
 
   return (
@@ -116,10 +72,10 @@ function WisdomFlipCard({ category, width, navigate }) {
               className={styles.wisdomFrontBtn}
               onClick={(e) => {
                 e.stopPropagation();
-                navigate(category.route);
+                if (category.route) navigate(category.route);
               }}
             >
-              Explore More
+              {buttonText}
             </button>
           </div>
         </div>
@@ -130,6 +86,8 @@ function WisdomFlipCard({ category, width, navigate }) {
 
 function ExploreSacredWisdom() {
   const navigate = useNavigate();
+  const { exploreWisdom } = useBhaktiContent();
+  const knowledgeCategories = exploreWisdom.list;
   const [wisdomIndex, setWisdomIndex] = useState(0);
   const [wisdomCardW, setWisdomCardW] = useState(0);
   const [visible, setVisible] = useState(4);
@@ -156,7 +114,7 @@ function ExploreSacredWisdom() {
   useEffect(() => {
     const maxIndex = Math.max(0, knowledgeCategories.length - visible);
     setWisdomIndex((i) => Math.min(i, maxIndex));
-  }, [visible]);
+  }, [visible, knowledgeCategories.length]);
 
   const step = Math.max(1, Math.min(2, visible));
   const maxIndex = Math.max(0, knowledgeCategories.length - visible);
@@ -168,7 +126,7 @@ function ExploreSacredWisdom() {
       <div className={styles.container}>
         <div className={styles.sectionGoldDivider} />
         <h1 className={styles.sectionTitle}>
-          <span className={styles.highlight}>Explore</span> Sacred Wisdom
+          <span className={styles.highlight}>{exploreWisdom.headingAccent}</span> {exploreWisdom.headingRest}
         </h1>
       </div>
 
@@ -186,6 +144,7 @@ function ExploreSacredWisdom() {
                 category={category}
                 width={wisdomCardW}
                 navigate={navigate}
+                buttonText={exploreWisdom.buttonText}
               />
             ))}
           </motion.div>

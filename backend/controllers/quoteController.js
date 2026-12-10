@@ -90,3 +90,111 @@ export const getLiveQuotes = async (req, res, next) => {
     next(err);
   }
 };
+
+// ───────────────────────── Share card + link preview ─────────────────────────
+// Public share links: the page carries Open Graph tags so WhatsApp / Facebook / X
+// show the quote card image in the message, and humans are sent on to the site.
+
+const SITE_URL = (() => {
+  const u = String(process.env.CLIENT_URL || "").trim().replace(/\/+$/, "");
+  return /^https?:\/\//i.test(u) ? u : "https://www.bhavaglobal.com";
+})();
+
+// encodeURIComponent leaves ' ( ) ! * alone; encode them too so the URL is safe everywhere
+const encodeQ = (v) => encodeURIComponent(v).replace(/['()!*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+
+const cleanShareText = (v, max) =>
+  String(v ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** Resolve the quote to share: a saved quote by id, or text/ref passed in the link. */
+async function resolveShareQuote(req) {
+  if (req.params.id) {
+    if (!mongoose.isValidObjectId(req.params.id)) return null;
+    const q = await Quote.findById(req.params.id).lean();
+    if (!q) return null;
+    return { text: cleanShareText(q.text, 600), ref: cleanShareText(q.reference, 120) };
+  }
+  const text = cleanShareText(req.query?.t, 600);
+  const ref = cleanShareText(req.query?.r, 120);
+  if (!text) return null;
+  return { text, ref };
+}
+
+function publicBase(req) {
+  // trust proxy is on, so req.protocol reflects x-forwarded-proto behind Vercel
+  return `${req.protocol}://${req.get("host")}`;
+}
+
+export const getShareCardImage = async (req, res, next) => {
+  try {
+    const quote = await resolveShareQuote(req);
+    if (!quote) return res.status(404).json({ success: false, message: "Quote not found" });
+    const { renderQuoteCard } = await import("../utils/quoteCard.js");
+    const png = await renderQuoteCard(quote.text, quote.ref);
+    res.setHeader("Content-Type", "image/png");
+    // Same quote always yields the same image, so it can be cached hard
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
+    res.send(png);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getSharePage = async (req, res, next) => {
+  try {
+    const quote = await resolveShareQuote(req);
+    if (!quote) return res.redirect(302, `${SITE_URL}/knowledge`);
+
+    const base = publicBase(req);
+    const qs = req.params.id ? "" : `?t=${encodeQ(quote.text)}&r=${encodeQ(quote.ref)}`;
+    const pageUrl = req.params.id ? `${base}/api/quotes/share/${req.params.id}` : `${base}/api/quotes/share${qs}`;
+    const imageUrl = req.params.id
+      ? `${base}/api/quotes/share/${req.params.id}/card.png`
+      : `${base}/api/quotes/share-card.png${qs}`;
+    const target = `${SITE_URL}/knowledge`;
+
+    const title = "Today's Reflection — Bhava:";
+    const desc = quote.ref ? `“${quote.text}” — ${quote.ref}` : `“${quote.text}”`;
+
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=300, s-maxage=3600");
+    // Allow the preview crawlers; humans are redirected by the script below
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(title)}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="description" content="${escapeHtml(desc)}" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Bhava: The Spiritual Company" />
+<meta property="og:title" content="${escapeHtml(title)}" />
+<meta property="og:description" content="${escapeHtml(desc)}" />
+<meta property="og:url" content="${escapeHtml(pageUrl)}" />
+<meta property="og:image" content="${escapeHtml(imageUrl)}" />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="${escapeHtml(title)}" />
+<meta name="twitter:description" content="${escapeHtml(desc)}" />
+<meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
+<link rel="canonical" href="${escapeHtml(target)}" />
+<script>location.replace(${JSON.stringify(target)});</script>
+</head>
+<body style="font-family:Georgia,serif;background:#F2EDE3;color:#5C1E1E;text-align:center;padding:48px 20px">
+<p>${escapeHtml(desc)}</p>
+<p><a href="${escapeHtml(target)}" style="color:#4A0B1D">Continue to Bhava:</a></p>
+</body>
+</html>`);
+  } catch (err) {
+    next(err);
+  }
+};
