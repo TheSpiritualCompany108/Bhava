@@ -41,6 +41,7 @@ function DailyPractices() {
   const trackRef = useRef(null);
   const [scrollPos, setScrollPos] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [canScroll, setCanScroll] = useState(false); // true only when the cards don't all fit on screen
   const [practices, setPractices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -92,11 +93,21 @@ function DailyPractices() {
   const scrollLeft  = () => trackRef.current?.scrollBy({ left: -340, behavior: "smooth" });
   const scrollRight = () => trackRef.current?.scrollBy({ left: 340,  behavior: "smooth" });
 
+  // Arrows are only needed when the cards overflow the row; re-check on resize and when cards change.
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const check = () => setCanScroll(el.scrollWidth > el.clientWidth + 1);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [practices.length]);
+
   const atStart = scrollPos === 0;
   const atEnd   = scrollPos >= 0.99;
 
-  const showLeft  = isHovered && !atStart;
-  const showRight = isHovered && !atEnd;
+  const showLeft  = isHovered && canScroll && !atStart;
+  const showRight = isHovered && canScroll && !atEnd;
 
   return (
     <section className={styles.section}>
