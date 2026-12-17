@@ -9,8 +9,8 @@ import { playAddToCartAnimation } from "../utils/cartAnimation";
 import { PENDING_RETURNS } from "../shop/content";
 import { inr, imgSrc, shippingCopy, getProduct, getBundle, bundleLine, liveBundlePrice, bundleThumbImage, bundleItems, bundleInStock, productInStock } from "../shop/shopUtils";
 import { RETURNS_POLICY_LIVE } from "../shop/storeFlags";
-import { addToCartEvent, bundleView } from "../utils/analytics";
-import Seo, { siteOrigin, clipDesc } from "../components/Seo";
+import { addToCartEvent, bundleView, metaId } from "../utils/analytics";
+import Seo, { siteOrigin, clipDesc, productMeta } from "../components/Seo";
 import ResponsiveImg from "../components/ResponsiveImg";
 import { InlineBack } from "../components/PageBack";
 import ReviewsSection, { Stars } from "./ReviewsSection";
@@ -128,7 +128,6 @@ function BundleDetailInner({ slug }) {
   const braceletProducts = catalog.products.filter((p) => p.category === "sacred-beads");
   const cover = bundleThumbImage(catalog, bundle);
   const gallery = [cover, ...(bundle.gallery || [])].filter(Boolean);
-  const hero = gallery[Math.min(activeImg, gallery.length - 1)];
   const origin = siteOrigin();
 
   const missing = [];
@@ -174,27 +173,31 @@ function BundleDetailInner({ slug }) {
     navigate("/cart");
   };
 
+  // Catalogue tags (Meta): same id, "from" price and availability as this collection's row in /meta-feed.xml
+  const absImg = (u) => { const src = imgSrc(u || ""); return /^https?:\/\//.test(src) ? src : `${origin}${encodeURI(src)}`; };
+  const catalogTags = productMeta({
+    id: metaId("bundle", bundle.slug),
+    name: bundle.name,
+    description: clipDesc(bundle.description, bundle.tagline),
+    url: `${origin}/collection/${bundle.slug}`,
+    image: absImg(cover),
+    images: (bundle.gallery || []).map(absImg),
+    price: bundle.price,
+    mrp: bundle.mrp,
+    inStock: !!avail?.available,
+    category: "Curated Collections",
+  });
+
   return (
     <div className={styles.page}>
       <Seo
         title={`${bundle.name} – Curated collection | Bhava:`}
         description={clipDesc(bundle.description, bundle.tagline)}
         canonical={`${origin}/collection/${bundle.slug}`}
-        image={(hero || "").startsWith("http") ? hero : `${origin}${imgSrc(hero || "")}`}
+        image={catalogTags.jsonLd.image}
         type="product"
-        jsonLd={{
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: bundle.name,
-          image: (hero || "").startsWith("http") ? hero : `${origin}${imgSrc(hero || "")}`,
-          description: bundle.description,
-          offers: {
-            "@type": "Offer",
-            priceCurrency: "INR",
-            price: livePrice,
-            availability: avail?.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-          },
-        }}
+        meta={catalogTags.meta}
+        jsonLd={catalogTags.jsonLd}
       />
       {toast && (
         <div className={styles.toast} role="status">

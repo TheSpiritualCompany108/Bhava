@@ -12,8 +12,8 @@ import { faqsFor, PENDING_USE_SAFETY, PENDING_RETURNS, FOOTNOTE_PRICE } from "..
 import { inr, imgSrc, shippingCopy, bundleContentLines, bundleThumbImage, productMaxQty, productMaxQtyAny, getProduct, getBundle, variantInStock, productInStock, productLine } from "../shop/shopUtils";
 import BundleQuickView from "../shop/BundleQuickView";
 import { RETURNS_POLICY_LIVE } from "../shop/storeFlags";
-import { viewItem, selectItem, addToCartEvent } from "../utils/analytics";
-import Seo, { siteOrigin, clipDesc } from "../components/Seo";
+import { viewItem, selectItem, addToCartEvent, metaId } from "../utils/analytics";
+import Seo, { siteOrigin, clipDesc, productMeta } from "../components/Seo";
 import ReviewsSection, { Stars } from "./ReviewsSection";
 import AplusContent from "./AplusContent";
 import WishlistHeart from "../shop/WishlistHeart";
@@ -95,8 +95,13 @@ function ProductDetailInner({ slug }) {
     return () => clearTimeout(t);
   }, [askPick]);
 
+  // GA4 gets a view per fragrance; the Meta Pixel gets ONE ViewContent per product page
+  // (the catalogue lists one item per product, so a fragrance change is not a new item).
+  const metaViewedRef = useRef(false);
   useEffect(() => {
-    if (product) viewItem(product, variantKey);
+    if (!product) return;
+    viewItem(product, variantKey, { meta: !metaViewedRef.current });
+    metaViewedRef.current = true;
   }, [product, variantKey]);
 
   const variant = product?.variants.find((v) => v.key === variantKey);
@@ -210,32 +215,33 @@ function ProductDetailInner({ slug }) {
   const origin = siteOrigin();
   const seoDesc = clipDesc(product.seoDescription || product.description, product.tagline || product.pack);
   const seoTitle = product.seoTitle || `${product.name}${product.pack ? ` – ${product.pack}` : ""} | Bhava:`;
-  const heroImgUrl = (product.image || "").startsWith("http")
-    ? product.image
-    : `${origin}${imgSrc(product.image || "")}`;
+  const absImg = (u) => { const s = imgSrc(u || ""); return /^https?:\/\//.test(s) ? s : `${origin}${encodeURI(s)}`; };
+  const heroImgUrl = absImg(product.image);
+  const productUrl = `${origin}/product/${product.slug}`;
+  // Catalogue tags (Meta): same id, price and availability as this product's row in /meta-feed.xml
+  const catalogTags = productMeta({
+    id: metaId("product", product.slug),
+    name: product.name,
+    description: seoDesc,
+    url: productUrl,
+    image: heroImgUrl,
+    images: (product.gallery || []).map(absImg),
+    price: product.price,
+    mrp: product.mrp,
+    inStock: productInStock(catalog, product),
+    category: category?.label,
+  });
 
   return (
     <div className={styles.page}>
       <Seo
         title={seoTitle}
         description={seoDesc}
-        canonical={`${origin}/product/${product.slug}`}
+        canonical={productUrl}
         image={heroImgUrl}
         type="product"
-        jsonLd={{
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: product.name,
-          image: heroImgUrl,
-          description: seoDesc,
-          sku: product.slug,
-          offers: {
-            "@type": "Offer",
-            priceCurrency: "INR",
-            price: product.price,
-            availability: inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-          },
-        }}
+        meta={catalogTags.meta}
+        jsonLd={catalogTags.jsonLd}
       />
       {askPick > 0 && needsChoice && (
         <div key={askPick} className={`${styles.toast} ${styles.toastWarn}`} role="alert">

@@ -92,6 +92,7 @@ import catalogRoutes from "./routes/catalogRoutes.js";
 import { bootstrapCatalogIfEmpty } from "./services/catalogService.js";
 import { sanitizeRequestInputs, securityHeaders } from "./utils/security.js";
 import { createRateLimiter } from "./utils/rateLimit.js";
+import { metaFeed, metaFeedImage } from "./controllers/metaFeedController.js";
 
 dotenv.config();
 
@@ -132,6 +133,12 @@ const corsOptions = {
 // Behind Vercel / a proxy: use the real client IP (needed for per-IP rate limits)
 app.set("trust proxy", 1);
 app.use(securityHeaders);
+
+// Meta Commerce Manager product feed. Registered BEFORE the CORS allow-list and the API rate limit
+// so Meta's crawler (any origin, no login) can always fetch it.
+app.get("/meta-feed.xml", metaFeed);
+app.get("/meta-feed/image/:kind/:slug/:n.jpg", metaFeedImage);
+
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 app.use(express.json({ limit: "10mb" }));

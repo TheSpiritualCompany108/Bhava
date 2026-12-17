@@ -12,6 +12,8 @@ export default defineConfig({
         target: "http://localhost:5000",
         changeOrigin: true,
       },
+      // local stand-in for the production /meta-feed.xml rewrite (see vercel.json)
+      "/meta-feed.xml": { target: "http://localhost:5000" },
     },
   },
 })

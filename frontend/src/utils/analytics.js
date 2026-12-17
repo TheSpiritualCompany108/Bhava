@@ -5,14 +5,31 @@ const dl = () => {
 };
 
 // ── Meta Pixel (standard events) — mirrors the GA4 dataLayer events below ──
-// ids are the same item_id used for GA4 so SKU data stays consistent across both tools.
+// content_ids MUST equal the g:id of the Meta catalogue feed (/meta-feed.xml, built by
+// backend/services/metaFeedService.js → metaId): a product is its slug, a collection is "bundle:<slug>".
+// The fragrance a shopper picks is NOT part of the id — the feed lists one item per product.
+// (GA4 keeps its own, more detailed item_id; only the Pixel payload uses metaId.)
+export const metaId = (kind, slug) => (kind === "bundle" ? `bundle:${slug}` : slug);
 const fb = (name, data, eventID) => {
   try {
     if (typeof window === "undefined" || typeof window.fbq !== "function") return;
     window.fbq("track", name, data, eventID ? { eventID } : undefined);
   } catch { /* tracking must never break the shop */ }
 };
-const fbContents = (items) => (items || []).map((i) => ({ id: i.item_id, quantity: i.quantity || 1, item_price: i.price }));
+/** Pixel `contents` for a list of { id, quantity, price } — the same catalogue id on several lines (two fragrances of one product) is merged. */
+const fbContents = (lines) => {
+  const byId = new Map();
+  for (const l of lines || []) {
+    const cur = byId.get(l.id);
+    if (cur) cur.quantity += l.quantity || 1;
+    else byId.set(l.id, { id: l.id, quantity: l.quantity || 1, item_price: l.price });
+  }
+  return [...byId.values()];
+};
+const fbIds = (lines) => fbContents(lines).map((c) => c.id);
+const fbCount = (lines) => (lines || []).reduce((n, l) => n + (l.quantity || 1), 0);
+/** Cart line → Pixel line */
+const fbLine = (i) => ({ id: metaId(i.kind, i.slug), quantity: i.quantity || 1, price: i.priceNum });
 
 export function searchEvent(query) {
   const q = String(query || "").trim().slice(0, 100);
@@ -34,11 +51,14 @@ const itemFromProduct = (p, variantKey, quantity = 1) => ({
   quantity,
 });
 
-export function viewItem(p, variantKey) {
+/** `meta: false` skips the Pixel ViewContent (used when only the fragrance changed — same catalogue item, already reported). */
+export function viewItem(p, variantKey, { meta = true } = {}) {
   clearEcommerce();
   const item = itemFromProduct(p, variantKey);
   dl()?.push({ event: "view_item", ecommerce: { currency: "INR", value: p.price, items: [item] } });
-  fb("ViewContent", { content_type: "product", content_ids: [item.item_id], content_name: p.name, content_category: p.category, contents: fbContents([item]), value: p.price, currency: "INR" });
+  if (!meta) return;
+  const line = { id: metaId("product", p.slug), quantity: 1, price: p.price };
+  fb("ViewContent", { content_type: "product", content_ids: [line.id], content_name: p.name, content_category: p.category, contents: fbContents([line]), value: p.price, currency: "INR" });
 }
 
 export function selectItem(p, variantKey) {
@@ -57,7 +77,7 @@ export function addToCartEvent(line) {
   };
   const value = (line.priceNum || 0) * (line.quantity || 1);
   dl()?.push({ event: "add_to_cart", ecommerce: { currency: "INR", value, items: [item] } });
-  fb("AddToCart", { content_type: "product", content_ids: [item.item_id], content_name: line.title, contents: fbContents([item]), value, currency: "INR" });
+  fb("AddToCart", { content_type: "product", content_ids: [metaId(line.kind, line.slug)], content_name: line.title, contents: fbContents([fbLine(line)]), value, currency: "INR" });
   if (line.kind === "bundle") {
     dl()?.push({
       event: "bundle_select",
@@ -97,12 +117,14 @@ export function beginCheckout(items, value) {
     quantity: i.quantity,
   }));
   dl()?.push({ event: "begin_checkout", ecommerce: { currency: "INR", value, items: mapped } });
-  fb("InitiateCheckout", { content_type: "product", content_ids: mapped.map((i) => i.item_id), contents: fbContents(mapped), num_items: mapped.reduce((n, i) => n + (i.quantity || 1), 0), value, currency: "INR" });
+  const fbLines = (items || []).map(fbLine);
+  fb("InitiateCheckout", { content_type: "product", content_ids: fbIds(fbLines), contents: fbContents(fbLines), num_items: fbCount(fbLines), value, currency: "INR" });
 }
 
 export function bundleView(b, price) {
   dl()?.push({ event: "bundle_view", bundle_slug: b.slug, value: price });
-  fb("ViewContent", { content_type: "product", content_ids: [`bundle:${b.slug}`], content_name: b.name, content_category: "Collection", value: price, currency: "INR" });
+  const line = { id: metaId("bundle", b.slug), quantity: 1, price };
+  fb("ViewContent", { content_type: "product", content_ids: [line.id], content_name: b.name, content_category: "Collection", contents: fbContents([line]), value: price, currency: "INR" });
 }
 
 const PURCHASE_KEY = "bhava_ga4_purchases";
@@ -127,5 +149,7 @@ export function purchaseOnce(orderId, { value, shipping = 0, items = [] }) {
     },
   });
   // eventID = order id, so a future server-side (Conversions API) purchase can be deduplicated against this one
-  fb("Purchase", { content_type: "product", content_ids: items.map((i) => i.item_id), contents: fbContents(items), num_items: items.reduce((n, i) => n + (i.quantity || 1), 0), value, currency: "INR" }, `purchase_${id}`);
+  // The order API already returns item_id in catalogue form (product slug / "bundle:<slug>") — see orderController checkout
+  const fbLines = items.map((i) => ({ id: i.item_id, quantity: i.quantity || 1, price: i.price }));
+  fb("Purchase", { content_type: "product", content_ids: fbIds(fbLines), contents: fbContents(fbLines), num_items: fbCount(fbLines), value, currency: "INR" }, `purchase_${id}`);
 }
