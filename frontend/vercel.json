@@ -20,6 +20,7 @@
   ],
   "rewrites": [
     { "source": "/q/:p*", "destination": "/api/q?p=:p*" },
+    { "source": "/meta-feed.xml", "destination": "/api/meta-feed" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
