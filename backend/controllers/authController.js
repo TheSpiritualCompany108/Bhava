@@ -17,6 +17,8 @@ const signToken = (user) => {
 
 const sendResponse = (res, statusCode, user, message) => {
   const token = signToken(user);
+  // Record when the customer last signed in (shown in Admin → Users). Never blocks the login.
+  if (user?._id) User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
   res.status(statusCode).json({
     success: true,
     message,

@@ -30,6 +30,7 @@ import {
 import { upsertSection } from "../controllers/homepageController.js";
 import protect, { adminOnly } from "../middleware/authMiddleware.js";
 import { adminLogin } from "../controllers/adminAuthController.js";
+import { listUsers } from "../controllers/adminUsersController.js";
 import { createRateLimiter } from "../utils/rateLimit.js";
 
 const router = express.Router();
@@ -149,6 +150,9 @@ router.put(
   upsertDhyanAudio,
 );
 router.delete("/dhyan-audio/:day", protect, adminOnly, deleteDhyanAudio);
+
+// Registered website users — admin protected
+router.get("/users", protect, adminOnly, listUsers);
 
 // Homepage content overrides — admin protected
 router.put("/homepage/:key", protect, adminOnly, imageUpload.any(), upsertSection);
