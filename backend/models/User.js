@@ -50,6 +50,11 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    // Last successful sign-in (email, Google or signup). Shown in Admin → Users.
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
     // Address book (synced from checkout / account page)
     addresses: [
       {
