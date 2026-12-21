@@ -176,12 +176,7 @@ function Navbar() {
             <img src="/bhava-icon.webp" alt="Bhava: Logo" className={styles.logo} width={49} height={70} />
             <h2 className={styles.heading}>
               BHAVA
-              <span className={styles.dotsBhava} aria-hidden="true">
-                <span className={styles.dotName} />
-                <span className={styles.dotName} />
-              </span>
             </h2>
-            <span className={styles.betaTag} aria-label="Beta">BETA</span>
           </div>
 
           {menuOpen && (
