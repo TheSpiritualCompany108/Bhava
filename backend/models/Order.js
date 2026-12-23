@@ -71,11 +71,22 @@ const orderSchema = new mongoose.Schema(
       couponCode: { type: String, default: "" },
       donation: { type: Number, default: 0 },
       shipping: { type: Number, default: 0 },
+      codFee:   { type: Number, default: 0 },
       total:    { type: Number, default: 0 },
     },
 
     paymentMethod: { type: String, enum: ["cod", "online"], default: "cod" },
     paymentStatus: { type: String, enum: ["pending", "paid", "failed"], default: "pending" },
+
+    // Online checkout: "open" = popup started, stock held, nothing paid yet; "expired" = abandoned, stock returned.
+    // Only "placed" orders are real orders. (Orders from before this field count as placed.)
+    checkoutState: { type: String, enum: ["placed", "open", "expired"], default: "placed", index: true },
+    razorpay: {
+      orderId: { type: String, index: true, sparse: true },
+      paymentId: { type: String, default: "" },
+    },
+    // Something a person must act on (e.g. a refund); shown in the admin
+    attention: { type: String, default: "" },
 
     notes: { type: String, default: "" },
 
@@ -87,5 +98,8 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+/** Query filter: real orders only (hides unpaid online checkouts). */
+export const PLACED = { checkoutState: { $nin: ["open", "expired"] } };
 
 export default mongoose.model("Order", orderSchema);

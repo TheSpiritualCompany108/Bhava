@@ -31,6 +31,9 @@ const protect = async (req, res, next) => {
   }
 };
 
+/** Guests pass through without a user; a token that is sent must still be valid. */
+export const optionalAuth = (req, res, next) => (req.headers.authorization ? protect(req, res, next) : next());
+
 export const adminOnly = (req, res, next) => {
   if (req.userRole !== "admin" || req.userId !== "admin") {
     return res.status(403).json({ success: false, message: "Admin access only." });

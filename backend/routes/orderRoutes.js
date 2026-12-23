@@ -7,6 +7,7 @@ import {
   cancelMyOrder,
   hideMyOrder,
   getAllOrders,
+  getCustomers,
   updateOrderStatus,
 } from "../controllers/orderController.js";
 import protect, { adminOnly } from "../middleware/authMiddleware.js";
@@ -37,6 +38,9 @@ router.delete("/:id", protect, hideMyOrder);
 
 // Protected: admin — all orders
 router.get("/all", protect, adminOnly, getAllOrders);
+
+// Protected: admin — customers (registered + guests), each with their orders
+router.get("/customers", protect, adminOnly, getCustomers);
 
 // Admin: change order status (cancelling restores component stock once)
 router.patch("/:id/status", protect, adminOnly, updateOrderStatus);

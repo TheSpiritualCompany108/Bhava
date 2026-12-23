@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
-import Order from "../models/Order.js";
+import Order, { PLACED } from "../models/Order.js";
+import User from "../models/User.js";
 import Cart from "../models/Cart.js";
 import { priceCart, requirementsOf } from "../data/catalog.js";
 import { loadCtx, loadStock, deductStock, restoreStock, logOrderMovements, cancelOrderAndRestock, ApiError } from "../services/catalogService.js";
 import { upsertUserAddress } from "./authController.js";
+import { sweepAbandoned } from "../services/razorpayService.js";
 import { findApplicableCoupon, checkDonation, redeemCoupon, releaseCoupon } from "../services/offersService.js";
 
 /** Admin panel JWT uses id: "admin" — not a Mongo ObjectId. Storefront users use real ids. */
@@ -16,6 +18,21 @@ const parsePrice = (str) => {
   if (typeof str === "number") return str;
   return parseInt(String(str).replace(/[₹,]/g, ""), 10) || 0;
 };
+
+/** Priced cart lines → the item records stored on an order. */
+export const orderItemsFrom = (lines, ctx) => lines.map((l) => ({
+  productId: l.lineId,
+  title: l.title,
+  price: `₹${l.unitPrice.toLocaleString("en-IN")}`,
+  priceNum: l.unitPrice,
+  image: (l.kind === "bundle" ? ctx.getBundle?.(l.slug)?.image : ctx.getProduct?.(l.slug)?.image) || "",
+  category: l.category,
+  quantity: l.quantity,
+  kind: l.kind,
+  slug: l.slug,
+  variantLabel: l.variantLabel,
+  components: l.components,
+}));
 
 // POST /api/orders/preorder  — SacredJourney "Pre-Order Now" CTA (public)
 export const createPreorder = async (req, res) => {
@@ -74,7 +91,7 @@ export const getMyOrders = async (req, res) => {
     if (!userId) {
       return res.status(200).json({ success: true, count: 0, orders: [] });
     }
-    const orders = await Order.find({ userId, hiddenFromUser: { $ne: true } }).sort({ createdAt: -1 });
+    const orders = await Order.find({ userId, hiddenFromUser: { $ne: true }, ...PLACED }).sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: orders.length, orders });
   } catch (err) {
     console.error("getMyOrders:", err.message);
@@ -233,25 +250,7 @@ export const checkout = async (req, res) => {
       });
     }
 
-    const orderItems = priced.lines.map((l) => {
-      const fromCatalog =
-        l.kind === "bundle"
-          ? ctx.getBundle?.(l.slug)?.image
-          : ctx.getProduct?.(l.slug)?.image;
-      return {
-        productId: l.lineId,
-        title: l.title,
-        price: `₹${l.unitPrice.toLocaleString("en-IN")}`,
-        priceNum: l.unitPrice,
-        image: fromCatalog || "",
-        category: l.category,
-        quantity: l.quantity,
-        kind: l.kind,
-        slug: l.slug,
-        variantLabel: l.variantLabel,
-        components: l.components,
-      };
-    });
+    const orderItems = orderItemsFrom(priced.lines, ctx);
 
     const userId = orderUserId(req.userId);
     if (!userId) {
@@ -323,11 +322,55 @@ export const checkout = async (req, res) => {
 // GET /api/orders/all  — admin: all orders (protected)
 export const getAllOrders = async (req, res) => {
   try {
-    const orders = await Order.find()
+    const orders = await Order.find(PLACED)
       .populate("userId", "name email")
       .sort({ createdAt: -1 });
     res.status(200).json({ success: true, count: orders.length, orders });
   } catch (err) {
+    res.status(500).json({ success: false, message: "Server error." });
+  }
+};
+
+// GET /api/orders/customers — admin: every customer as a separate entry with their own orders.
+// Registered users are one entry per account (even with no orders); guests are one entry per mobile number (or email).
+export const getCustomers = async (req, res) => {
+  try {
+    await sweepAbandoned().catch((e) => console.error("[razorpay] sweep:", e.message));
+    const [users, orders] = await Promise.all([
+      User.find({}, "name email addresses createdAt").lean(),
+      Order.find(PLACED).sort({ createdAt: -1 }).lean(),
+    ]);
+    const map = new Map();
+    for (const u of users) {
+      const a = (u.addresses || []).find((x) => x.makeDefault) || u.addresses?.[0];
+      map.set(`user:${u._id}`, { key: `user:${u._id}`, type: "registered", name: u.name, email: u.email, phone: a?.phone || "", since: u.createdAt, orders: [] });
+    }
+    for (const o of orders) {
+      const phone = String(o.guestMobile || o.address?.phone || "").replace(/\D/g, "").slice(-10);
+      const email = String(o.guestEmail || "").toLowerCase();
+      const name = o.guestName || o.address?.fullName || "";
+      let key = `user:${o.userId}`;
+      if (!o.userId || !map.has(key)) key = `guest:${phone || email || o._id}`;
+      if (!map.has(key)) map.set(key, { key, type: "guest", name, email, phone, since: o.createdAt, orders: [] });
+      const c = map.get(key);
+      c.name ||= name;
+      c.phone ||= phone;
+      c.email ||= email;
+      if (c.type === "guest") c.since = o.createdAt; // newest first, so this ends on their first order
+      c.orders.push({
+        _id: o._id, createdAt: o.createdAt, type: o.type, status: o.status, amount: o.amount, pricing: o.pricing, address: o.address,
+        paymentMethod: o.paymentMethod, paymentStatus: o.paymentStatus, paymentId: o.razorpay?.paymentId || "", attention: o.attention || "", notes: o.notes || "",
+        items: (o.items || []).map((i) => ({ title: i.title, variantLabel: i.variantLabel, quantity: i.quantity, priceNum: i.priceNum })),
+      });
+    }
+    const customers = [...map.values()].map((c) => ({
+      ...c,
+      spent: c.orders.filter((o) => o.status !== "cancelled" && o.type !== "preorder").reduce((n, o) => n + (o.amount || 0), 0),
+      lastOrderAt: c.orders[0]?.createdAt || null,
+    })).sort((a, b) => new Date(b.lastOrderAt || b.since) - new Date(a.lastOrderAt || a.since));
+    res.json({ success: true, customers });
+  } catch (err) {
+    console.error("getCustomers:", err.message);
     res.status(500).json({ success: false, message: "Server error." });
   }
 };

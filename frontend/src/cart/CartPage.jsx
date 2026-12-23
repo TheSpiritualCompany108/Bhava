@@ -9,7 +9,9 @@ import {
   productInStock,
 } from "../shop/shopUtils";
 import { playAddToCartAnimation, tweenSavingReveal, tweenTextIn, tweenTextSwap } from "../utils/cartAnimation";
-import { viewCart } from "../utils/analytics";
+import { beginCheckout, purchaseOnce, viewCart } from "../utils/analytics";
+import useOffers, { offersActions } from "../hooks/useOffers";
+import { payWithMagic, useMagicEnabled } from "./magicCheckout";
 import { loadAddressBook, syncAddressesFromServer } from "../account/addressBook";
 import Seo, { siteOrigin } from "../components/Seo";
 import styles from "./CartPage.module.css";
@@ -51,6 +53,10 @@ export default function CartPage() {
   const { cartItems, removeFromCart, updateQuantity, clearCart, addToCart, itemCount } = useCart();
   const { catalog } = useCatalog();
   const { loading, error, data } = useCartValidation(cartItems);
+  const offers = useOffers();
+  const magic = useMagicEnabled();
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState("");
 
   // Free-shipping celebration: fires when cart crosses into free shipping
   const unlocked = !!data && data.allOk && data.shipping === 0;
@@ -313,6 +319,29 @@ export default function CartPage() {
     navigate(`/product/${p.slug}`);
   };
 
+  const handleMagic = async () => {
+    if (paying) return;
+    setPaying(true);
+    setPayError("");
+    beginCheckout(cartItems, total);
+    try {
+      const order = await payWithMagic({
+        items: cartItems.map((i) => ({ kind: i.kind, slug: i.slug, variant: i.variant, selection: i.selection, quantity: i.quantity })),
+        couponCode: offers.couponCode,
+        donation: offers.donation,
+      });
+      if (!order) return; // closed without paying: the bag stays as it was
+      if (!order.pending) purchaseOnce(order.orderId, { value: order.total, shipping: order.shipping, items: order.items || [] });
+      navigate("/order-placed", { state: { order }, replace: true });
+      clearCart();
+      offersActions.clearAll();
+    } catch (e) {
+      setPayError(e.message);
+    } finally {
+      setPaying(false);
+    }
+  };
+
   const handleCheckout = () => {
     const token = localStorage.getItem("bhava_token");
     navigate(token ? "/checkout" : "/auth", token ? undefined : { state: { from: "/checkout" } });
@@ -535,9 +564,15 @@ export default function CartPage() {
               By placing the order, you agree to Bhava: <Link to="/terms" className={x.termsLink}>Terms and Conditions</Link> and{" "}
               <Link to="/privacy-policy" className={x.termsLink}>Privacy Policy</Link>
             </p>
-            <button className={`${x.cta} ${x.ctaDesk}`} onClick={handleCheckout} disabled={!allOk || loading}>
-              {loading ? "CHECKING AVAILABILITY…" : "PROCEED TO CHECKOUT"}
+            {payError && <p role="alert" className={x.alert}>{payError}</p>}
+            <button className={`${x.cta} ${x.ctaDesk}`} onClick={magic ? handleMagic : handleCheckout} disabled={!allOk || loading || paying}>
+              {loading ? "CHECKING AVAILABILITY…" : paying ? "OPENING CHECKOUT…" : magic ? "BUY NOW — NO LOGIN NEEDED" : "PROCEED TO CHECKOUT"}
             </button>
+            {magic && (
+              <button type="button" className={x.linkBtn} style={{ display: "block", margin: "12px auto 0" }} onClick={handleCheckout} disabled={!allOk || loading || paying}>
+                Sign in and pay by Cash on Delivery
+              </button>
+            )}
             <p className={x.secure}>🔒 Secure checkout · {catalog ? shippingCopy(catalog.shipping) : ""}</p>
           </aside>
         </div>
@@ -608,8 +643,8 @@ export default function CartPage() {
             <strong>{loading && !data ? "…" : inr(total)}</strong>
             <span>View price details</span>
           </a>
-          <button type="button" className={x.stickyCta} onClick={handleCheckout} disabled={!allOk || loading}>
-            {loading ? "Checking…" : "Proceed to checkout"}
+          <button type="button" className={x.stickyCta} onClick={magic ? handleMagic : handleCheckout} disabled={!allOk || loading || paying}>
+            {loading ? "Checking…" : paying ? "Opening…" : magic ? "Buy now" : "Proceed to checkout"}
           </button>
         </div>
       </div>

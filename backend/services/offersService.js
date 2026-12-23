@@ -56,9 +56,9 @@ function checkWindow(c, now = new Date()) {
 
 /**
  * Resolve a typed coupon code against the current selling subtotal.
- * Returns { coupon, error } — coupon is the full doc (or null). `userId` enables the per-customer limit.
+ * Returns { coupon, error, saves } — coupon is the full doc (or null). `userId` or a guest's `phone` enables the per-customer limit.
  */
-export async function findApplicableCoupon(codeRaw, subtotal, userId = null) {
+export async function findApplicableCoupon(codeRaw, subtotal, userId = null, phone = "") {
   const code = String(codeRaw || "").trim().toUpperCase();
   if (!code) return { coupon: null, error: "" };
   const coupon = await Coupon.findOne({ code }).lean();
@@ -66,12 +66,15 @@ export async function findApplicableCoupon(codeRaw, subtotal, userId = null) {
   const bad = checkWindow(coupon);
   if (bad) return { coupon: null, error: bad };
   if (subtotal < coupon.minOrder) return { coupon: null, error: `Add items worth ₹${coupon.minOrder - subtotal} more to use ${coupon.code}.` };
-  if (coupon.perUserLimit > 0 && userId) {
-    const used = await Order.countDocuments({ userId, "pricing.couponCode": coupon.code, status: { $ne: "cancelled" } });
+  const mobile = String(phone || "").replace(/\D/g, "").slice(-10);
+  const who = [userId && { userId }, mobile.length === 10 && { guestMobile: mobile }].filter(Boolean);
+  if (coupon.perUserLimit > 0 && who.length) {
+    const used = await Order.countDocuments({ $or: who, "pricing.couponCode": coupon.code, status: { $ne: "cancelled" } });
     if (used >= coupon.perUserLimit) return { coupon: null, error: "You have already used this coupon." };
   }
-  if (couponAmount(coupon, subtotal) <= 0) return { coupon: null, error: "This coupon gives no discount on your bag." };
-  return { coupon, error: "" };
+  const saves = couponAmount(coupon, subtotal);
+  if (saves <= 0) return { coupon: null, error: "This coupon gives no discount on your bag." };
+  return { coupon, error: "", saves };
 }
 
 /** Normalise a requested donation against the admin's settings → { amount, error }. */

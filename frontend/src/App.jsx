@@ -19,6 +19,7 @@ const FAQPage = lazy(() => import("./pages/FAQPage"));
 const AuthPage = lazy(() => import("./auth/AuthPage"));
 const CartPage = lazy(() => import("./cart/CartPage"));
 const CheckoutPage = lazy(() => import("./cart/CheckoutPage"));
+const OrderPlacedPage = lazy(() => import("./cart/OrderPlacedPage"));
 const ProfilePage = lazy(() => import("./account/ProfilePage"));
 const WishlistPage = lazy(() => import("./account/WishlistPage"));
 const OrdersPage = lazy(() => import("./account/OrdersPage"));
@@ -51,6 +52,7 @@ function App() {
             <Route path="/collection/:slug" element={<BundleDetail />} />
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/order-placed" element={<OrderPlacedPage />} />
 
             {/* Account pages */}
             <Route path="/account/profile"   element={<ProfilePage />} />

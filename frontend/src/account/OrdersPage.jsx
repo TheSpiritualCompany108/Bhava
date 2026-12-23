@@ -78,7 +78,7 @@ async function buildInvoiceHtml(order) {
   });
   const a = order.address || {};
   const shipTo = [a.fullName, a.line1, a.line2, a.city, a.state, a.pincode].filter(Boolean).join(", ") || "—";
-  const pay = order.paymentMethod === "cod" ? "Cash on Delivery" : (order.paymentMethod || "—");
+  const pay = order.paymentMethod === "cod" ? "Cash on Delivery" : order.paymentStatus === "paid" ? "Paid online" : (order.paymentMethod || "—");
   const subtotal = Number(order.pricing?.subtotal || 0);
   const shipping = Number(order.pricing?.shipping || 0);
   const total = Number(order.amount || order.pricing?.total || 0);
@@ -550,6 +550,9 @@ export default function OrdersPage() {
                             )}
                             {order.paymentMethod === "cod" && (
                               <span className={styles.orderType}>Cash on Delivery</span>
+                            )}
+                            {order.paymentStatus === "paid" && (
+                              <span className={styles.orderType}>Paid online</span>
                             )}
                           </div>
                           <div className={styles.orderFooterActions}>
