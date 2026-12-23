@@ -1,5 +1,5 @@
 import User from "../models/User.js";
-import Order from "../models/Order.js";
+import Order, { PLACED } from "../models/Order.js";
 
 // GET /api/admin/users — every registered customer account, newest first (admin only).
 export const listUsers = async (req, res) => {
@@ -10,7 +10,7 @@ export const listUsers = async (req, res) => {
       .lean();
 
     const orderStats = await Order.aggregate([
-      { $match: { userId: { $ne: null } } },
+      { $match: { userId: { $ne: null }, ...PLACED } },
       { $group: { _id: "$userId", orders: { $sum: 1 }, lastOrderAt: { $max: "$createdAt" } } },
     ]);
     const statsById = new Map(orderStats.map((o) => [String(o._id), o]));

@@ -587,6 +587,10 @@ export async function cancelOrderAndRestock(orderId, { actor = "" } = {}) {
   if (docs.length) await StockMovement.insertMany(docs, { ordered: false }).catch(() => {});
   // a cancelled order no longer uses up its coupon
   const code = claimed.pricing?.couponCode;
+  if (claimed.paymentStatus === "paid") {
+    claimed.attention = "Paid order cancelled. Refund it in Razorpay.";
+    await Order.updateOne({ _id: claimed._id }, { $set: { attention: claimed.attention } });
+  }
   if (code) await Coupon.updateOne({ code, usedCount: { $gt: 0 } }, { $inc: { usedCount: -1 } }).catch(() => {});
   return { order: claimed, restored: need };
 }

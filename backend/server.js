@@ -89,6 +89,7 @@ import homepageRoutes from "./routes/homepageRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import catalogRoutes from "./routes/catalogRoutes.js";
+import razorpayRoutes from "./routes/razorpayRoutes.js";
 import { bootstrapCatalogIfEmpty } from "./services/catalogService.js";
 import { sanitizeRequestInputs, securityHeaders } from "./utils/security.js";
 import { createRateLimiter } from "./utils/rateLimit.js";
@@ -141,7 +142,11 @@ app.get("/meta-feed/image/:kind/:slug/:n.jpg", metaFeedImage);
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({
+  limit: "10mb",
+  // Razorpay signs the exact bytes it sent, so keep them for the webhook
+  verify: (req, _res, buf) => { if (req.originalUrl.startsWith("/api/payments/razorpay/webhook")) req.rawBody = buf; },
+}));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(sanitizeRequestInputs);
 
@@ -174,6 +179,8 @@ const apiBaselineLimit = createRateLimiter({
   useDatabase: false,
   message: "Too many requests. Please slow down and try again shortly.",
 });
+// Before the per-IP limit: Razorpay calls these for every customer from the same few IPs (they have their own limits)
+app.use("/api/payments/razorpay", razorpayRoutes);
 app.use("/api", apiBaselineLimit);
 app.use("/api/auth", authRoutes);
 app.use("/api/contact", contactRoutes);

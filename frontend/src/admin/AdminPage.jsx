@@ -4,6 +4,7 @@ import InventoryDashboard from "./catalog/InventoryDashboard";
 import EnquiriesPanel from "./catalog/EnquiriesPanel";
 import UsersPanel from "./catalog/UsersPanel";
 import OffersPanel from "./catalog/OffersPanel";
+import CustomersPanel from "./catalog/CustomersPanel";
 import { optimizeImage } from "./catalog/adminApi";
 import { AdminToaster } from "./adminToast";
 import { toast } from "./toast";
@@ -1097,7 +1098,7 @@ export default function AdminPage() {
       `}</style>
       {/* TOP NAV */}
       <div className="adm-top" style={{ position: "fixed", top: 0, left: 0, right: 0, background: "#fff", borderBottom: "1px solid #e0e0e0", padding: "12px 20px", zIndex: 100, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0, color: "#4A0B1D" }}>Admin Dashboard - {section === "homepage" ? "Homepage" : section === "bhakti" ? "Bhakti Page" : section === "quotes" ? "Quotes" : section === "mantraAudio" ? "108-Day Mantra" : section === "dhyanAudio" ? "21-Day Dhyān" : section === "inventory" ? "Inventory" : section === "catalogProducts" ? "Catalogue" : section === "catalogBundles" ? "Collections" : section === "enquiries" ? "Enquiries" : section === "users" ? "Users" : section === "offers" ? "Offers & Donation" : activeCategory}</h2>
+        <h2 style={{ margin: 0, color: "#4A0B1D" }}>Admin Dashboard - {section === "homepage" ? "Homepage" : section === "bhakti" ? "Bhakti Page" : section === "quotes" ? "Quotes" : section === "mantraAudio" ? "108-Day Mantra" : section === "dhyanAudio" ? "21-Day Dhyān" : section === "inventory" ? "Inventory" : section === "catalogProducts" ? "Catalogue" : section === "catalogBundles" ? "Collections" : section === "enquiries" ? "Enquiries" : section === "users" ? "Users" : section === "customers" ? "Customers" : section === "offers" ? "Offers & Donation" : activeCategory}</h2>
         <button onClick={logout} style={{ padding: "8px 16px", background: "#E07B39", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer" }}>Logout</button>
       </div>
 
@@ -1112,7 +1113,7 @@ export default function AdminPage() {
 
         <h3 style={{ marginTop: 20, color: "#4A0B1D", fontSize: 14, borderTop: "1px solid #e0e0e0", paddingTop: 16 }}>Shop</h3>
         <ul style={{ listStyle: "none", padding: 0 }}>
-          {[["catalogProducts", "🛍️ Catalogue"], ["catalogBundles", "🎁 Collections"], ["offers", "🏷️ Offers & Donation"], ["inventory", "📦 Inventory"]].map(([key, label]) => (
+          {[["customers", "👥 Customers & Orders"], ["catalogProducts", "🛍️ Catalogue"], ["catalogBundles", "🎁 Collections"], ["offers", "🏷️ Offers & Donation"], ["inventory", "📦 Inventory"]].map(([key, label]) => (
             <li key={key} onClick={() => setSection(key)} style={{ cursor: "pointer", padding: "10px 12px", background: section === key ? "#E07B39" : "transparent", color: section === key ? "#fff" : "#4A0B1D", borderRadius: 8, marginBottom: 6, fontSize: 13 }}>{label}</li>
           ))}
         </ul>
@@ -1138,6 +1139,10 @@ export default function AdminPage() {
       {section === "enquiries" ? (
         <main className="adm-main" style={{ flex: 1, minWidth: 0, padding: "80px 20px 20px", overflowY: "auto", maxHeight: "100vh" }}>
           <EnquiriesPanel />
+        </main>
+      ) : section === "customers" ? (
+        <main className="adm-main" style={{ flex: 1, minWidth: 0, padding: "80px 20px 20px", overflowY: "auto", maxHeight: "100vh" }}>
+          <CustomersPanel />
         </main>
       ) : section === "users" ? (
         <main className="adm-main" style={{ flex: 1, minWidth: 0, padding: "80px 20px 20px", overflowY: "auto", maxHeight: "100vh" }}>
