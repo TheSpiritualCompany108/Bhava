@@ -103,6 +103,39 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 5000;
 app.disable("x-powered-by");
+
+// ── Database ──────────────────────────────────────────────────
+// Never exit when MongoDB is briefly unreachable: on Vercel that kills the request being served.
+// Until the first connection succeeds, each request waits for it and retries; later drops reconnect by themselves.
+let dbReady = false;
+let dbConnecting = null;
+const connectDb = () => {
+  if (dbReady) return Promise.resolve();
+  dbConnecting ??= mongoose
+    .connect(process.env.MONGODB_URL, { serverSelectionTimeoutMS: 8000 })
+    .then(() => {
+      dbReady = true;
+      console.log("Connected to MongoDB");
+      // First run only: if no catalogue exists yet, load the approved catalogue (additive; never overwrites)
+      bootstrapCatalogIfEmpty().catch((e) => console.error("Catalogue bootstrap failed:", e.message));
+    })
+    .catch((err) => {
+      console.error("MongoDB connection error:", err.message);
+      throw err;
+    })
+    .finally(() => { dbConnecting = null; });
+  return dbConnecting;
+};
+const requireDb = async (req, res, next) => {
+  if (dbReady || req.originalUrl.startsWith("/api/health")) return next();
+  try {
+    // The attempt already running may have gone stale while Vercel had the function paused, so try once more
+    await connectDb().catch(connectDb);
+  } catch {
+    return res.status(503).set("Retry-After", "5").json({ success: false, message: "Service is busy. Please try again in a moment." });
+  }
+  next();
+};
 // Keep server-constructed Mongoose operators ($ne, $nin, $gt) intact;
 // untrusted req.body/query/params operators are stripped by sanitizeRequestInputs below.
 
@@ -137,8 +170,8 @@ app.use(securityHeaders);
 
 // Meta Commerce Manager product feed. Registered BEFORE the CORS allow-list and the API rate limit
 // so Meta's crawler (any origin, no login) can always fetch it.
-app.get("/meta-feed.xml", metaFeed);
-app.get("/meta-feed/image/:kind/:slug/:n.jpg", metaFeedImage);
+app.get("/meta-feed.xml", requireDb, metaFeed);
+app.get("/meta-feed/image/:kind/:slug/:n.jpg", requireDb, metaFeedImage);
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
@@ -179,6 +212,7 @@ const apiBaselineLimit = createRateLimiter({
   useDatabase: false,
   message: "Too many requests. Please slow down and try again shortly.",
 });
+app.use("/api", requireDb);
 // Before the per-IP limit: Razorpay calls these for every customer from the same few IPs (they have their own limits)
 app.use("/api/payments/razorpay", razorpayRoutes);
 app.use("/api", apiBaselineLimit);
@@ -223,19 +257,10 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: "Internal server error" });
 });
 
-// ── Database + Start ─────────────────────────────────────────
-mongoose
-  .connect(process.env.MONGODB_URL)
-  .then(() => {
-    console.log("Connected to MongoDB");
-    // First run only: if no catalogue exists yet, load the approved catalogue (additive; never overwrites)
-    bootstrapCatalogIfEmpty().catch((e) => console.error("Catalogue bootstrap failed:", e.message));
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error("MongoDB connection error:", err.message);
-    process.exit(1);
-  });                         //triggeer commit
+// ── Start ─────────────────────────────────────────────────────
+connectDb()
+  .catch(() => {}) // already logged; the next request tries again
+  .then(() => app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  }));
 export default app;
