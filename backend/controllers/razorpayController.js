@@ -4,9 +4,9 @@ import Cart from "../models/Cart.js";
 import { priceCart, requirementsOf } from "../data/catalog.js";
 import { loadCtx, loadStock, deductStock, restoreStock, logOrderMovements } from "../services/catalogService.js";
 import { findApplicableCoupon, checkDonation, listPublicCoupons, redeemCoupon, releaseCoupon } from "../services/offersService.js";
-import { orderItemsFrom } from "./orderController.js";
+import { cleanAddress, orderItemsFrom } from "./orderController.js";
 import {
-  CHECKOUT_TIMEOUT_SEC, magicEnabled, razorpayKeyId, releaseIfUnpaid, rzp, settleOrder, sweepAbandoned, toPaise,
+  CHECKOUT_TIMEOUT_SEC, magicEnabled, onlineEnabled, razorpayKeyId, releaseIfUnpaid, rzp, settleOrder, sweepAbandoned, toPaise,
   validPaymentSignature, validWebhookSignature,
 } from "../services/razorpayService.js";
 
@@ -27,18 +27,35 @@ const summary = (o) => ({
   })),
 });
 
-/** GET /config — lets the storefront show the button only when Magic Checkout can really be used. */
-export const config = (_req, res) => res.json({ success: true, enabled: magicEnabled() });
+/** GET /config — lets the storefront show each option only when it can really be used. */
+export const config = async (_req, res) => {
+  const enabled = magicEnabled(), online = onlineEnabled();
+  // The bag and checkout pages call this, so stock from abandoned payments comes back without waiting for an admin
+  if (enabled || online) await sweepAbandoned().catch((e) => console.error("[razorpay] sweep:", e.message));
+  res.json({ success: true, enabled, online });
+};
 
-/** POST /order — guest or signed-in. Prices the bag, holds the stock and opens a Razorpay order. */
+/**
+ * POST /order — prices the bag, holds the stock and opens a Razorpay order.
+ * Magic Checkout: guest or signed-in; the popup collects the address and adds shipping.
+ * standard: true = the normal popup from our checkout page: signed-in, address sent here, shipping included.
+ */
 export const createOrder = async (req, res) => {
-  if (!magicEnabled()) return fail(res, 503, "Online checkout is not available right now.");
+  const standard = req.body?.standard === true;
+  if (!(standard ? onlineEnabled() : magicEnabled())) return fail(res, 503, "Online payment is not available right now.");
   let need = null, coupon = null, order = null, redeemed = false;
   try {
     await sweepAbandoned();
     const { items, couponCode = "", donation: donationRaw = 0 } = req.body || {};
     if (!Array.isArray(items) || !items.length) return fail(res, 400, "Your cart is empty.");
     const userId = mongoose.isValidObjectId(req.userId) ? req.userId : null;
+    let delivery = {};
+    if (standard) {
+      if (!userId) return fail(res, 401, "Please sign in with your customer account to place an order.");
+      const { address, error } = cleanAddress(req.body.address);
+      if (error) return fail(res, 400, error);
+      delivery = { address, notes: String(req.body.notes || "").trim().slice(0, 500), razorpay: { standard: true } };
+    }
 
     const [ctx, stock] = await Promise.all([loadCtx(), loadStock()]);
     const found = await findApplicableCoupon(couponCode, priceCart(items, stock, ctx).subtotal, userId);
@@ -74,32 +91,13 @@ export const createOrder = async (req, res) => {
       },
       paymentMethod: "online",
       paymentStatus: "pending",
+      ...delivery,
     });
     await logOrderMovements(deducted, order._id);
 
-    // Shipping is added by Razorpay from our shipping-info URL, so it is not part of this amount.
-    const goods = toPaise(priced.total - priced.shipping);
-    const site = String(process.env.CLIENT_URL || "").replace(/\/$/, "");
-    const image = (src) => (/^https?:/.test(src) ? src : src && site ? encodeURI(`${site}${src}`) : "");
-    const lineItems = priced.lines.map((l, i) => ({
-      sku: l.components[0]?.sku || l.slug,
-      variant_id: String(l.lineId).slice(0, 100),
-      price: toPaise(l.unitMrp),
-      offer_price: toPaise(l.unitPrice),
-      quantity: l.quantity,
-      name: l.title,
-      description: l.variantLabel || l.title,
-      image_url: image(order.items[i].image),
-    }));
-    if (priced.donation) {
-      const amount = toPaise(priced.donation);
-      lineItems.push({ sku: "DONATION", variant_id: "donation", price: amount, offer_price: amount, quantity: 1, name: "Donation", description: "Donation", image_url: "" });
-    }
-    const remote = await rzp("/orders", {
-      method: "POST",
-      body: { amount: goods, currency: "INR", receipt: String(order._id), line_items_total: goods, line_items: lineItems, notes: { bhava_order: String(order._id) } },
-    });
-    order.razorpay = { orderId: remote.id };
+    const base = { currency: "INR", receipt: String(order._id), notes: { bhava_order: String(order._id) } };
+    const remote = await rzp("/orders", { method: "POST", body: standard ? { ...base, amount: toPaise(priced.total) } : { ...base, ...magicAmounts(priced, order) } });
+    order.razorpay.orderId = remote.id;
     await order.save();
 
     res.status(201).json({
@@ -117,6 +115,28 @@ export const createOrder = async (req, res) => {
     fail(res, 502, "Could not start the payment. You have not been charged. Please try again.");
   }
 };
+
+/** Magic Checkout needs every item listed. Razorpay adds shipping from our shipping-info URL, so it is left out here. */
+function magicAmounts(priced, order) {
+  const goods = toPaise(priced.total - priced.shipping);
+  const site = String(process.env.CLIENT_URL || "").replace(/\/$/, "");
+  const image = (src) => (/^https?:/.test(src) ? src : src && site ? encodeURI(`${site}${src}`) : "");
+  const lineItems = priced.lines.map((l, i) => ({
+    sku: l.components[0]?.sku || l.slug,
+    variant_id: String(l.lineId).slice(0, 100),
+    price: toPaise(l.unitMrp),
+    offer_price: toPaise(l.unitPrice),
+    quantity: l.quantity,
+    name: l.title,
+    description: l.variantLabel || l.title,
+    image_url: image(order.items[i].image),
+  }));
+  if (priced.donation) {
+    const amount = toPaise(priced.donation);
+    lineItems.push({ sku: "DONATION", variant_id: "donation", price: amount, offer_price: amount, quantity: 1, name: "Donation", description: "Donation", image_url: "" });
+  }
+  return { amount: goods, line_items_total: goods, line_items: lineItems };
+}
 
 const findOwn = (req) => {
   const { orderId, razorpayOrderId } = req.body || {};

@@ -1,4 +1,4 @@
-// Razorpay Magic Checkout: API client, signatures and order settlement.
+// Razorpay (Magic Checkout and the normal payment popup): API client, signatures and order settlement.
 // Razorpay amounts are paise; everything stored on our Order is rupees.
 import crypto from "node:crypto";
 import Order from "../models/Order.js";
@@ -15,8 +15,11 @@ const toRupees = (paise) => Number(paise || 0) / 100;
 
 const env = (k) => String(process.env[k] || "").trim();
 export const razorpayKeyId = () => env("RAZORPAY_KEY_ID");
+const hasKeys = () => !!razorpayKeyId() && !!env("RAZORPAY_KEY_SECRET");
 /** Off until the keys exist AND the switch is on (Razorpay must first enable Magic Checkout on the account). */
-export const magicEnabled = () => env("RAZORPAY_MAGIC_ENABLED") === "true" && !!razorpayKeyId() && !!env("RAZORPAY_KEY_SECRET");
+export const magicEnabled = () => env("RAZORPAY_MAGIC_ENABLED") === "true" && hasKeys();
+/** UPI / cards / net banking on our own checkout page. Magic Checkout replaces it when both are on. */
+export const onlineEnabled = () => env("RAZORPAY_ONLINE_ENABLED") === "true" && hasKeys() && !magicEnabled();
 
 export async function rzp(path, { method = "GET", body } = {}) {
   const res = await fetch(`${API}${path}`, {
@@ -89,6 +92,27 @@ export async function settleOrder(order) {
   if (!paid && remote.status !== "placed") return order;
 
   const payment = paid ? payments.find((p) => p.status === "captured") : payments.find((p) => p.method === "cod");
+  const { facts, promoCode } = order.razorpay.standard
+    ? { facts: { paymentMethod: "online", paymentStatus: paid ? "paid" : "pending", "razorpay.paymentId": payment?.id || "" }, promoCode: "" }
+    : magicFacts(order, remote, payment, paid);
+
+  const settled = await Order.findOneAndUpdate({ _id: order._id, checkoutState: "open" }, { $set: { ...facts, checkoutState: "placed" } }, { new: true });
+  if (settled) {
+    if (promoCode) await redeemCoupon(promoCode);
+    return settled;
+  }
+
+  // Paid after the hold had already been released: the stock may be gone, so a person has to decide.
+  const late = await Order.findOneAndUpdate(
+    { _id: order._id, checkoutState: "expired" },
+    { $set: { ...facts, checkoutState: "placed", attention: paid ? "Paid after the order had expired. Refund it in Razorpay or ask the customer to reorder." : "COD order confirmed after it had expired. Contact the customer." } },
+    { new: true },
+  );
+  return late || Order.findById(order._id);
+}
+
+/** Magic Checkout collects the address, shipping, COD and coupon in its popup, so they are read back from Razorpay. */
+function magicFacts(order, remote, payment, paid) {
   const customer = { ...remote.customer_details };
   customer.contact ||= payment?.contact;
   customer.email ||= payment?.email;
@@ -116,20 +140,7 @@ export async function settleOrder(order) {
     facts["pricing.couponCode"] = promoCode;
     facts["pricing.discount"] = toRupees(promo.value);
   }
-
-  const settled = await Order.findOneAndUpdate({ _id: order._id, checkoutState: "open" }, { $set: { ...facts, checkoutState: "placed" } }, { new: true });
-  if (settled) {
-    if (promoCode) await redeemCoupon(promoCode);
-    return settled;
-  }
-
-  // Paid after the hold had already been released: the stock may be gone, so a person has to decide.
-  const late = await Order.findOneAndUpdate(
-    { _id: order._id, checkoutState: "expired" },
-    { $set: { ...facts, checkoutState: "placed", attention: paid ? "Paid after the order had expired. Refund it in Razorpay or ask the customer to reorder." : "COD order confirmed after it had expired. Contact the customer." } },
-    { new: true },
-  );
-  return late || Order.findById(order._id);
+  return { facts, promoCode };
 }
 
 /** Give back the stock and coupon of an unpaid checkout. Checks with Razorpay first, so a paid order is never dropped. */
@@ -147,7 +158,7 @@ export async function releaseIfUnpaid(order, { keepAttempted = false } = {}) {
   return claimed || Order.findById(order._id);
 }
 
-/** Release abandoned checkouts. There is no cron on this host, so it runs when someone checks out or an admin looks. */
+/** Release abandoned checkouts. There is no cron on this host, so it runs when someone opens the bag or checkout, pays, or an admin looks. */
 export async function sweepAbandoned(limit = 5) {
   const stale = await Order.find({ checkoutState: "open", createdAt: { $lt: new Date(Date.now() - HOLD_MS) } }).sort({ createdAt: 1 }).limit(limit);
   await Promise.all(stale.map((o) => releaseIfUnpaid(o).catch((e) => console.error("[razorpay] sweep:", String(o._id), e.message))));

@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { inr } from "../shop/shopUtils";
 import styles from "./CheckoutPage.module.css";
 
-/** Shown after Magic Checkout. Guests have no My Orders page, so this carries everything they need. */
+/** Shown after an online payment or Magic Checkout. Guests have no My Orders page, so this carries everything they need. */
 export default function OrderPlacedPage() {
   const navigate = useNavigate();
   const order = useLocation().state?.order;

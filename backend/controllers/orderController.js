@@ -34,6 +34,41 @@ export const orderItemsFrom = (lines, ctx) => lines.map((l) => ({
   components: l.components,
 }));
 
+const clean = (v) => String(v || "").trim();
+
+/** Check and tidy a delivery address from the checkout page: { address } or { error }. */
+export function cleanAddress(raw) {
+  const address = raw || {};
+  const addressTypeRaw = clean(address.addressType);
+  let countryCode = clean(address.countryCode) || "+91";
+  if (!countryCode.startsWith("+")) countryCode = `+${countryCode}`;
+  const phoneDigits = clean(address.phone).replace(/\D/g, "");
+  const a = {
+    fullName: clean(address.fullName),
+    countryCode,
+    phone: countryCode === "+91" ? phoneDigits.slice(-10) : phoneDigits.slice(0, 15),
+    line1: clean(address.line1),
+    line2: clean(address.line2),
+    city: clean(address.city),
+    state: clean(address.state),
+    pincode: clean(address.pincode),
+    addressType: addressTypeRaw === "Office" ? "Office" : "Home",
+  };
+  if (a.fullName.length < 2) return { error: "Please enter your full name." };
+  if (a.countryCode === "+91") {
+    if (!/^[6-9]\d{9}$/.test(a.phone)) {
+      return { error: "Please enter a valid 10-digit mobile number." };
+    }
+  } else if (!/^\d{7,15}$/.test(a.phone)) {
+    return { error: "Please enter a valid mobile number." };
+  }
+  if (a.line1.length < 5) return { error: "Please enter your full address." };
+  if (!a.city) return { error: "Please enter your city." };
+  if (!a.state) return { error: "Please select your state." };
+  if (!/^\d{6}$/.test(a.pincode)) return { error: "Please enter a valid 6-digit pincode." };
+  return { address: a };
+}
+
 // POST /api/orders/preorder  — SacredJourney "Pre-Order Now" CTA (public)
 export const createPreorder = async (req, res) => {
   try {
@@ -185,34 +220,8 @@ export const checkout = async (req, res) => {
       return res.status(400).json({ success: false, message: "Online payment is not available yet. Please choose Cash on Delivery." });
     }
 
-    const clean = (v) => String(v || "").trim();
-    const addressTypeRaw = clean(address.addressType);
-    let countryCode = clean(address.countryCode) || "+91";
-    if (!countryCode.startsWith("+")) countryCode = `+${countryCode}`;
-    const phoneDigits = clean(address.phone).replace(/\D/g, "");
-    const a = {
-      fullName: clean(address.fullName),
-      countryCode,
-      phone: countryCode === "+91" ? phoneDigits.slice(-10) : phoneDigits.slice(0, 15),
-      line1: clean(address.line1),
-      line2: clean(address.line2),
-      city: clean(address.city),
-      state: clean(address.state),
-      pincode: clean(address.pincode),
-      addressType: addressTypeRaw === "Office" ? "Office" : "Home",
-    };
-    if (a.fullName.length < 2) return res.status(400).json({ success: false, message: "Please enter your full name." });
-    if (a.countryCode === "+91") {
-      if (!/^[6-9]\d{9}$/.test(a.phone)) {
-        return res.status(400).json({ success: false, message: "Please enter a valid 10-digit mobile number." });
-      }
-    } else if (!/^\d{7,15}$/.test(a.phone)) {
-      return res.status(400).json({ success: false, message: "Please enter a valid mobile number." });
-    }
-    if (a.line1.length < 5) return res.status(400).json({ success: false, message: "Please enter your full address." });
-    if (!a.city) return res.status(400).json({ success: false, message: "Please enter your city." });
-    if (!a.state) return res.status(400).json({ success: false, message: "Please select your state." });
-    if (!/^\d{6}$/.test(a.pincode)) return res.status(400).json({ success: false, message: "Please enter a valid 6-digit pincode." });
+    const { address: a, error: addressError } = cleanAddress(address);
+    if (addressError) return res.status(400).json({ success: false, message: addressError });
 
     // Validate + price against current stock
     const [ctx, stock] = await Promise.all([loadCtx(), loadStock()]);

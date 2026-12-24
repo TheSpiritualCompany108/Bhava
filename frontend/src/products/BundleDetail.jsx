@@ -168,9 +168,12 @@ function BundleDetailInner({ slug }) {
 
   const buyNow = () => {
     if (!ready) return;
-    addToCart(line);
-    addToCartEvent(line);
-    navigate("/cart");
+    // Already in the bag (e.g. they closed the payment popup and came back): do not add it twice
+    if (!inCart) {
+      addToCart(line);
+      addToCartEvent(line);
+    }
+    navigate("/cart", { state: { buyNow: true } });
   };
 
   // Catalogue tags (Meta): same id, "from" price and availability as this collection's row in /meta-feed.xml

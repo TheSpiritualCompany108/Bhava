@@ -5,6 +5,7 @@ import useCartValidation from "../hooks/useCartValidation";
 import useOffers, { offersActions } from "../hooks/useOffers";
 import useCatalog from "../hooks/useCatalog";
 import OffersBox, { PriceRows } from "./OffersBox";
+import { payOnline, useRazorpay } from "./magicCheckout";
 import { imgSrc } from "../shop/shopUtils";
 import { beginCheckout, purchaseOnce } from "../utils/analytics";
 import {
@@ -57,6 +58,9 @@ export default function CheckoutPage() {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [placing, setPlacing] = useState(false);
+  const { online } = useRazorpay();
+  const [payMethod, setPayMethod] = useState("cod");
+  const payingOnline = online && payMethod === "online";
   const [placed, setPlaced] = useState(null);
   const [copiedId, setCopiedId] = useState(false);
   const [step, setStep] = useState("address"); // address → payment
@@ -295,28 +299,51 @@ export default function CheckoutPage() {
     }
     setPlacing(true);
     setSubmitError("");
+    const details = {
+      items: cartItems.map((i) => ({ kind: i.kind, slug: i.slug, variant: i.variant, selection: i.selection, quantity: i.quantity })),
+      address: {
+        fullName: deliveryAddress.fullName,
+        countryCode: deliveryAddress.countryCode || "+91",
+        phone: deliveryAddress.phone,
+        line1: deliveryAddress.line1,
+        line2: deliveryAddress.line2,
+        city: deliveryAddress.city,
+        state: deliveryAddress.state,
+        pincode: deliveryAddress.pincode,
+        addressType: deliveryAddress.addressType,
+      },
+      notes: form.notes,
+      couponCode: offers.couponCode,
+      donation: offers.donation,
+    };
+    if (payingOnline) {
+      try {
+        const order = await payOnline({ ...details, email: user?.email });
+        if (!order) {
+          setSubmitError("Payment was not completed. Your items are still in your bag. You can try again or choose Cash on Delivery.");
+          return;
+        }
+        if (!order.pending) purchaseOnce(order.orderId, { value: order.total, shipping: order.shipping, items: order.items || [] });
+        navigate("/order-placed", { state: { order }, replace: true });
+        clearCart();
+        offersActions.clearAll();
+      } catch (e) {
+        if (e.status === 401) {
+          localStorage.removeItem("bhava_token");
+          navigate("/auth", { state: { from: "/checkout" } });
+          return;
+        }
+        setSubmitError(e.message);
+      } finally {
+        setPlacing(false);
+      }
+      return;
+    }
     try {
       const res = await fetch(`${API_BASE}/api/orders/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          items: cartItems.map((i) => ({ kind: i.kind, slug: i.slug, variant: i.variant, selection: i.selection, quantity: i.quantity })),
-          address: {
-            fullName: deliveryAddress.fullName,
-            countryCode: deliveryAddress.countryCode || "+91",
-            phone: deliveryAddress.phone,
-            line1: deliveryAddress.line1,
-            line2: deliveryAddress.line2,
-            city: deliveryAddress.city,
-            state: deliveryAddress.state,
-            pincode: deliveryAddress.pincode,
-            addressType: deliveryAddress.addressType,
-          },
-          notes: form.notes,
-          paymentMethod: "cod",
-          couponCode: offers.couponCode,
-          donation: offers.donation,
-        }),
+        body: JSON.stringify({ ...details, paymentMethod: "cod" }),
       });
       const json = await res.json();
       if (res.status === 401) {
@@ -752,18 +779,18 @@ export default function CheckoutPage() {
 
                 <section className={styles.card}>
                   <h2 className={styles.cardTitle}>Payment Method</h2>
-                  <label className={`${styles.payOption} ${styles.payActive}`}>
-                    <input type="radio" checked readOnly />
+                  <label className={`${styles.payOption} ${payingOnline ? "" : styles.payActive}`}>
+                    <input type="radio" name="payMethod" checked={!payingOnline} disabled={placing} onChange={() => { setPayMethod("cod"); setSubmitError(""); }} />
                     <div>
                       <strong>Cash on Delivery</strong>
                       <p>Pay in cash when your order arrives at your doorstep.</p>
                     </div>
                   </label>
-                  <label className={`${styles.payOption} ${styles.payDisabled}`}>
-                    <input type="radio" disabled />
+                  <label className={`${styles.payOption} ${!online ? styles.payDisabled : payingOnline ? styles.payActive : ""}`}>
+                    <input type="radio" name="payMethod" checked={payingOnline} disabled={!online || placing} onChange={() => { setPayMethod("online"); setSubmitError(""); }} />
                     <div>
-                      <strong>UPI / Cards / Net Banking <em className={styles.soon}>Coming soon</em></strong>
-                      <p>Secure online payments will be available shortly.</p>
+                      <strong>UPI / Cards / Net Banking {!online && <em className={styles.soon}>Coming soon</em>}</strong>
+                      <p>{online ? "Pay securely now with Razorpay." : "Secure online payments will be available shortly."}</p>
                     </div>
                   </label>
                 </section>
@@ -814,7 +841,7 @@ export default function CheckoutPage() {
 
             <OffersBox priced={priced} donation={catalog?.donation} />
             <PriceRows priced={priced} loading={pricing} shipping={shipping} />
-            <p className={x.gst}>Inclusive of applicable GST · Pay on delivery</p>
+            <p className={x.gst}>Inclusive of applicable GST · {payingOnline ? "Pay online" : "Pay on delivery"}</p>
 
             {priced && shipping === 0 && (
               <div className={x.ship}>Free shipping unlocked</div>
@@ -840,7 +867,7 @@ export default function CheckoutPage() {
             >
               {step === "address"
                 ? (pricing ? "CHECKING…" : "CONTINUE TO PAYMENT")
-                : (placing ? "PLACING ORDER…" : pricing ? "CHECKING…" : "PLACE ORDER")}
+                : (placing ? (payingOnline ? "OPENING PAYMENT…" : "PLACING ORDER…") : pricing ? "CHECKING…" : payingOnline ? `PAY ${inr(total)}` : "PLACE ORDER")}
             </button>
             <p className={x.secure}>🔒 Secure checkout · Your details are safe</p>
           </aside>
@@ -868,7 +895,7 @@ export default function CheckoutPage() {
               >
                 {step === "address"
                   ? (pricing ? "Checking…" : "Continue to payment")
-                  : (placing ? "Placing…" : pricing ? "Checking…" : "Place order")}
+                  : (placing ? (payingOnline ? "Opening…" : "Placing…") : pricing ? "Checking…" : payingOnline ? "Pay now" : "Place order")}
               </button>
             </div>
           </div>
