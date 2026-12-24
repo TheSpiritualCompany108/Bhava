@@ -282,7 +282,7 @@ export default function CartPage() {
   const allOk = !!data?.allOk;
   const freeAbove = Number(shipRule.freeAbove) || 501;
   const remaining = freeAbove - subtotal;
-  const shipProgress = Math.min(100, Math.max(0, (subtotal / freeAbove) * 100));
+  const shipProgress = allOk && shipping === 0 ? 100 : Math.min(100, Math.max(0, (subtotal / freeAbove) * 100));
   // Count only items that are actually included in the total (unavailable lines are excluded)
   const payableCount = data ? data.lines.reduce((n, l) => n + (l.ok ? l.quantity : 0), 0) : itemCount;
   const braceletAddOns = catalog ? suggestBraceletAddOns(catalog, cartItems) : [];
