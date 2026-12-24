@@ -1,33 +1,34 @@
 import { useEffect, useState } from "react";
 
 const API = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/payments/razorpay`;
-const SCRIPT = "https://checkout.razorpay.com/v1/magic-checkout.js";
+const MAGIC_SCRIPT = "https://checkout.razorpay.com/v1/magic-checkout.js";
+const STANDARD_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 
-/** True once the server confirms Razorpay Magic Checkout is switched on. */
-export function useMagicEnabled() {
-  const [enabled, setEnabled] = useState(false);
+/** What the server has switched on: { magic, online }. Both false until it answers. */
+export function useRazorpay() {
+  const [state, setState] = useState({ magic: false, online: false });
   useEffect(() => {
     let live = true;
-    fetch(`${API}/config`).then((r) => r.json()).then((j) => live && setEnabled(j.enabled === true)).catch(() => {});
+    fetch(`${API}/config`).then((r) => r.json()).then((j) => live && setState({ magic: j.enabled === true, online: j.online === true })).catch(() => {});
     return () => { live = false; };
   }, []);
-  return enabled;
+  return state;
 }
 
-let script;
-function loadScript() {
-  script ||= new Promise((resolve, reject) => {
+const scripts = {};
+function loadScript(src) {
+  scripts[src] ||= new Promise((resolve, reject) => {
     const el = document.createElement("script");
-    el.src = SCRIPT;
+    el.src = src;
     el.onload = resolve;
     el.onerror = () => {
-      script = null;
+      scripts[src] = null;
       el.remove();
       reject(new Error("Could not load the payment window. Please check your internet and try again."));
     };
     document.head.appendChild(el);
   });
-  return script;
+  return scripts[src];
 }
 
 async function post(path, body, token) {
@@ -51,7 +52,7 @@ async function post(path, body, token) {
  * Resolves to null if the customer closes it, or to the server's order summary ({ pending: true } if still confirming).
  */
 export async function payWithMagic({ items, couponCode, donation }) {
-  await loadScript();
+  await loadScript(MAGIC_SCRIPT);
   const body = { items, couponCode, donation };
   const token = localStorage.getItem("bhava_token");
   let user = null;
@@ -66,20 +67,37 @@ export async function payWithMagic({ items, couponCode, donation }) {
     user = null;
     order = await post("/order", body);
   }
-  const ids = { orderId: order.orderId, razorpayOrderId: order.razorpayOrderId };
+  return openPopup(order, {
+    one_click_checkout: true,
+    show_coupons: order.showCoupons,
+    prefill: user ? { name: user.name || "", email: user.email || "" } : {},
+  });
+}
 
+/**
+ * Opens the normal Razorpay popup (UPI, cards, net banking) from our checkout page, for a signed-in customer.
+ * Same results as payWithMagic. A failed start throws an error with .status (401 = login expired).
+ */
+export async function payOnline({ items, couponCode, donation, address, notes, email }) {
+  await loadScript(STANDARD_SCRIPT);
+  const order = await post("/order", { standard: true, items, couponCode, donation, address, notes }, localStorage.getItem("bhava_token"));
+  return openPopup(order, {
+    prefill: { name: address.fullName, email: email || "", contact: `${address.countryCode || "+91"}${address.phone}` },
+  });
+}
+
+function openPopup(order, options) {
+  const ids = { orderId: order.orderId, razorpayOrderId: order.razorpayOrderId };
   return new Promise((resolve, reject) => {
     let done = false;
     try {
       new window.Razorpay({
         key: order.key,
-        one_click_checkout: true,
         name: "Bhava",
         order_id: order.razorpayOrderId,
-        show_coupons: order.showCoupons,
         timeout: order.timeout,
-        prefill: user ? { name: user.name || "", email: user.email || "" } : {},
         theme: { color: "#4A0B1D" },
+        ...options,
         handler: (r) => {
           done = true;
           post("/verify", { ...ids, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature })

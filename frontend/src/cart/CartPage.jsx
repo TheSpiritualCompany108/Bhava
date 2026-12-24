@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MrpTag from "../components/MrpTag";
-import { useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import useCartValidation from "../hooks/useCartValidation";
 import useCatalog from "../hooks/useCatalog";
@@ -11,7 +11,7 @@ import {
 import { playAddToCartAnimation, tweenSavingReveal, tweenTextIn, tweenTextSwap } from "../utils/cartAnimation";
 import { beginCheckout, purchaseOnce, viewCart } from "../utils/analytics";
 import useOffers, { offersActions } from "../hooks/useOffers";
-import { payWithMagic, useMagicEnabled } from "./magicCheckout";
+import { payWithMagic, useRazorpay } from "./magicCheckout";
 import { loadAddressBook, syncAddressesFromServer } from "../account/addressBook";
 import Seo, { siteOrigin } from "../components/Seo";
 import styles from "./CartPage.module.css";
@@ -54,9 +54,11 @@ export default function CartPage() {
   const { catalog } = useCatalog();
   const { loading, error, data } = useCartValidation(cartItems);
   const offers = useOffers();
-  const magic = useMagicEnabled();
+  const { magic } = useRazorpay();
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState("");
+  const wantsBuyNow = useLocation().state?.buyNow === true;
+  const startMagic = useRef(null);
 
   // Free-shipping celebration: fires when cart crosses into free shipping
   const unlocked = !!data && data.allOk && data.shipping === 0;
@@ -232,6 +234,14 @@ export default function CartPage() {
     tweenSavingReveal(savingRef.current);
   }, [unlocked, burst]);
 
+  // "Buy Now" on a product page: open Magic Checkout as soon as the bag is priced
+  const canPay = magic && !loading && !!data?.allOk;
+  useEffect(() => {
+    if (!wantsBuyNow || !canPay) return;
+    navigate("/cart", { replace: true, state: null }); // so refresh or Back does not open it again
+    startMagic.current?.();
+  }, [wantsBuyNow, canPay, navigate]);
+
   if (cartItems.length === 0) {
     return (
       <div className={styles.emptyPage}>
@@ -341,6 +351,8 @@ export default function CartPage() {
       setPaying(false);
     }
   };
+
+  startMagic.current = handleMagic;
 
   const handleCheckout = () => {
     const token = localStorage.getItem("bhava_token");

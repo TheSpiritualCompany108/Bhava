@@ -27,7 +27,7 @@ export default function ProductDetail() {
 
 function ProductDetailInner({ slug }) {
   const navigate = useNavigate();
-  const { addToCart, itemCount, cartItems } = useCart();
+  const { addToCart, updateQuantity, itemCount, cartItems } = useCart();
   const { catalog, loading, error, reload } = useCatalog();
 
   const product = getProduct(catalog, slug);
@@ -204,9 +204,13 @@ function ProductDetailInner({ slug }) {
     if (needsChoice) return askChoice();
     if (!inStock) return;
     const line = productLine(product, variant.key, qtyEff);
-    addToCart(line);
-    addToCartEvent(line);
-    navigate("/cart");
+    // Already in the bag (e.g. they closed the payment popup and came back): do not add it twice
+    if (inCart) updateQuantity(line.productId, Math.max(inCart.quantity, qtyEff));
+    else {
+      addToCart(line);
+      addToCartEvent(line);
+    }
+    navigate("/cart", { state: { buyNow: true } });
   };
 
   // Fragrance details to show for the current selection

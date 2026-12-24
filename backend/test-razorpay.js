@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import express from "express";
 import mongoose from "mongoose";
 
-Object.assign(process.env, { RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "sec", RAZORPAY_WEBHOOK_SECRET: "hook", RAZORPAY_MAGIC_ENABLED: "true", CLIENT_URL: "https://shop.test" });
+Object.assign(process.env, { RAZORPAY_KEY_ID: "rzp_test_x", RAZORPAY_KEY_SECRET: "sec", RAZORPAY_WEBHOOK_SECRET: "hook", RAZORPAY_MAGIC_ENABLED: "true", JWT_SECRET: "test", CLIENT_URL: "https://shop.test" });
 await mongoose.connect("mongodb://127.0.0.1:27017/bhava_razorpay_test");
 await mongoose.connection.dropDatabase();
 
@@ -12,6 +12,7 @@ const { syncCatalog, cancelOrderAndRestock } = await import("./services/catalogS
 const { sweepAbandoned } = await import("./services/razorpayService.js");
 const { getCustomers } = await import("./controllers/orderController.js");
 const { default: routes } = await import("./routes/razorpayRoutes.js");
+const { default: jwt } = await import("jsonwebtoken");
 const { default: Order } = await import("./models/Order.js");
 const { default: User } = await import("./models/User.js");
 const { default: Coupon } = await import("./models/Coupon.js");
@@ -152,6 +153,33 @@ const u = await User.create({ name: "Reg User", email: "r@x.com", password: "sec
 await User.create({ name: "No Orders", email: "n@x.com", password: "secret12" });
 await Order.create({ userId: u._id, type: "order", items: [], amount: 100, address: { phone: "9876543210" } });
 await Order.create({ guestMobile: "9123456789", guestName: "Two", items: [], amount: 50 });
+const auth = { Authorization: `Bearer ${jwt.sign({ id: String(u._id) }, process.env.JWT_SECRET)}` };
+const address = { fullName: "Reg User", phone: "9876500000", line1: "5 Lake Road", city: "Jaipur", state: "Rajasthan", pincode: "302021", addressType: "Office" };
+const std = async (extra = {}, headers = auth) => { await RateLimit.deleteMany({}); return post("/order", { standard: true, items: [item], address, notes: "Ring bell", ...extra }, headers); };
+assert.equal((await std()).status, 503);
+process.env.RAZORPAY_MAGIC_ENABLED = "false"; process.env.RAZORPAY_ONLINE_ENABLED = "true";
+r = await realFetch(base + "/config").then((x) => x.json()); assert.deepEqual([r.enabled, r.online], [false, true]);
+assert.equal((await create()).status, 503);
+assert.equal((await std({}, {})).status, 401);
+assert.equal((await std({ address: { ...address, pincode: "1" } })).status, 400);
+const s1 = await stock();
+c = (await std()).body;
+assert.deepEqual([remote.get(c.razorpayOrderId).amount, remote.get(c.razorpayOrderId).line_items, await stock()], [30100, undefined, s1 - 1]);
+pay = settle(c.razorpayOrderId, "paid", { customer_details: null });
+r = await post("/verify", { ...ids(c), paymentId: pay, signature: sign(c.razorpayOrderId, pay) });
+o = await Order.findById(c.orderId);
+assert.deepEqual([r.body.total, r.body.city, o.amount, o.pricing.shipping, o.paymentStatus, o.checkoutState, o.address.line1, o.address.addressType, o.notes, o.attention, o.razorpay.paymentId], [301, "Jaipur", 301, 50, "paid", "placed", "5 Lake Road", "Office", "Ring bell", "", pay]);
+ok("normal popup: login and address required; ₹301 with shipping charged; our address, notes and total kept");
+
+c = (await std({ couponCode: "SAVE20" })).body;
+assert.equal(remote.get(c.razorpayOrderId).amount, 28100);
+await post("/release", ids(c));
+assert.equal(await stock(), s1 - 1); assert.equal((await Coupon.findOne({ code: "SAVE20" })).usedCount, 1);
+c = (await std()).body; await old(c.orderId); await realFetch(base + "/config");
+assert.equal((await Order.findById(c.orderId)).checkoutState, "expired"); assert.equal(await stock(), s1 - 1);
+ok("normal popup: closing it, or abandoning the tab, returns stock and coupon");
+await Order.deleteMany({ "razorpay.standard": true });
+
 let out; await getCustomers({}, { json: (b) => { out = b; }, status() { return this; } });
 assert.deepEqual(out.customers.map((x) => [x.name, x.type]).sort(), [["Guest One", "guest"], ["No Orders", "registered"], ["Reg User", "registered"], ["Two", "guest"]]);
 assert.ok(!JSON.stringify(out).includes("password"));

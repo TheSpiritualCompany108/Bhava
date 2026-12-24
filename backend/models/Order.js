@@ -84,6 +84,8 @@ const orderSchema = new mongoose.Schema(
     razorpay: {
       orderId: { type: String, index: true, sparse: true },
       paymentId: { type: String, default: "" },
+      // true = normal Razorpay popup: address and shipping were taken on our own checkout page
+      standard: { type: Boolean, default: false },
     },
     // Something a person must act on (e.g. a refund); shown in the admin
     attention: { type: String, default: "" },
