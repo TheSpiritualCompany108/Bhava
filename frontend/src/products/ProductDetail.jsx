@@ -9,7 +9,7 @@ import { QuantityDecrease, QuantityValue, QuantityIncrease } from "../components
 import { playAddToCartAnimation } from "../utils/cartAnimation";
 import { ProductCard } from "../shop/Cards";
 import { faqsFor, PENDING_USE_SAFETY, PENDING_RETURNS, FOOTNOTE_PRICE } from "../shop/content";
-import { inr, imgSrc, shippingCopy, bundleContentLines, bundleThumbImage, productMaxQty, productMaxQtyAny, getProduct, getBundle, variantInStock, productInStock, productLine } from "../shop/shopUtils";
+import { inr, isPhone, imgSrc, shippingCopy, bundleContentLines, bundleThumbImage, productMaxQty, productMaxQtyAny, getProduct, getBundle, variantInStock, productInStock, productLine } from "../shop/shopUtils";
 import BundleQuickView from "../shop/BundleQuickView";
 import { RETURNS_POLICY_LIVE } from "../shop/storeFlags";
 import { viewItem, selectItem, addToCartEvent, metaId } from "../utils/analytics";
@@ -255,7 +255,7 @@ function ProductDetailInner({ slug }) {
       {toast && (
         <div className={styles.toast} role="status">
           <span>✓ Added {addedQty} × “{product.name}”{variant?.label && product.mode !== "none" ? ` (${variant.label})` : ""}</span>
-          <button className={styles.toastLink} onClick={() => navigate("/cart")}>View Cart ({itemCount}) →</button>
+          <button className={styles.toastLink} onClick={() => (isPhone() && inCart ? buyNow() : navigate("/cart"))}>{isPhone() && inCart ? "Checkout →" : `View Cart (${itemCount}) →`}</button>
         </div>
       )}
 
@@ -470,7 +470,7 @@ function ProductDetailInner({ slug }) {
                 <button
                   className={`${styles.addToCartBtn} ${inCart ? styles.addedBtn : ""}`}
                   disabled={!inStock}
-                  onClick={(e) => (inCart ? navigate("/cart") : add(e))}
+                  onClick={(e) => (!inCart ? add(e) : isPhone() ? buyNow() : navigate("/cart"))}
                 >
                   <span data-label style={{ display: "inline-block" }}>
                     {!inStock && variant
@@ -478,7 +478,7 @@ function ProductDetailInner({ slug }) {
                       : needsChoice
                         ? `Select ${choiceNoun}`
                         : inCart
-                          ? `✓ In Cart (${inCart.quantity}) · View Cart →`
+                          ? isPhone() ? "Proceed to Checkout →" : `✓ In Cart (${inCart.quantity}) · View Cart →`
                           : "Add to Cart +"}
                   </span>
                 </button>
@@ -757,7 +757,7 @@ function ProductDetailInner({ slug }) {
                 return;
               }
               if (!inStock) return;
-              if (inCart) navigate("/cart");
+              if (inCart) buyNow();
               else add(e);
             }}
           >
@@ -766,7 +766,7 @@ function ProductDetailInner({ slug }) {
               : needsChoice
                 ? "Select fragrance"
                 : inCart
-                  ? "View Cart →"
+                  ? "Proceed to Checkout →"
                   : "Add to Cart +"}
           </button>
         </div>

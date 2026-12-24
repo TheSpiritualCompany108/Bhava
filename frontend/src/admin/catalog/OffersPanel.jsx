@@ -121,6 +121,40 @@ function BulkDiscountCard() {
   );
 }
 
+function ShippingCard() {
+  const [rule, setRule] = useState(null); // { on, fee, freeAbove }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const show = (r) => setRule((old) => ({ on: r.fee > 0, fee: r.fee || old?.fee || 50, freeAbove: r.freeAbove }));
+  useEffect(() => { api("/settings").then((j) => show(j.shipping)).catch(setError); }, []);
+  if (!rule) return error ? <ErrorList error={error} /> : <div className={s.loading}>Loading…</div>;
+  const set = (k, v) => setRule((x) => ({ ...x, [k]: v }));
+  const valid = !rule.on || (Number(rule.fee) >= 1 && Number(rule.freeAbove) >= 1);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      const j = await api("/settings", { method: "PUT", body: { shipping: { fee: rule.on ? Number(rule.fee) : 0, freeAbove: Number(rule.freeAbove) || 1 } } });
+      show(j.shipping);
+      toast.success(j.shipping.fee ? "Shipping charges saved." : "Free shipping is on for every order.");
+    } catch (e) { setError(e); toast.error(e.message || "Could not save."); } finally { setBusy(false); }
+  };
+  return (
+    <div className={s.card} style={{ marginBottom: 18 }}>
+      <h3 className={s.sect} style={{ marginTop: 0 }}>Shipping charges</h3>
+      <p className={s.sub} style={{ marginBottom: 12 }}>Used on the product pages, cart and checkout, including the Razorpay popup. Untick to offer free shipping on every order.</p>
+      <ErrorList error={error} />
+      <label className={s.check} style={{ marginBottom: 12 }}><input type="checkbox" checked={rule.on} onChange={(e) => set("on", e.target.checked)} /> Charge for shipping</label>
+      {rule.on && (
+        <div className={s.grid2}>
+          <Field label="Shipping charge (₹)" htmlFor="sh-f"><input id="sh-f" className={s.input} type="number" min="1" step="1" value={rule.fee} onChange={(e) => set("fee", e.target.value)} /></Field>
+          <Field label="Free shipping from (₹)" htmlFor="sh-a" hint="Orders of this amount or more ship free."><input id="sh-a" className={s.input} type="number" min="1" step="1" value={rule.freeAbove} onChange={(e) => set("freeAbove", e.target.value)} /></Field>
+        </div>
+      )}
+      <div style={{ marginTop: 12 }}><button className={s.btn} onClick={save} disabled={busy || !valid}>{busy ? "Saving…" : "Save shipping"}</button></div>
+    </div>
+  );
+}
+
 function DonationCard() {
   const [d, setD] = useState(null);
   const [amounts, setAmounts] = useState("");
@@ -187,12 +221,13 @@ export default function OffersPanel() {
     <div className={s.wrap}>
       <div className={s.head}>
         <div>
-          <h2 style={{ margin: 0 }}>Offers &amp; Donation</h2>
+          <h2 style={{ margin: 0 }}>Offers &amp; Shipping</h2>
           <p className={s.sub}>Coupons customers can apply in the bag, and the optional donation. Product discounts: set one for many products below, or per product in Catalogue → Edit product.</p>
         </div>
         <div className={s.actions}><button className={s.btn} onClick={() => setForm("new")}>+ New coupon</button></div>
       </div>
       <BulkDiscountCard />
+      <ShippingCard />
       <DonationCard />
       <ErrorList error={error} />
       {!rows ? <div className={s.loading}>Loading…</div> : rows.length === 0 ? (

@@ -2,8 +2,12 @@
 export const MAX_LINE_QTY = 20;
 export const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
-export const shippingCopy = (shipping) =>
-  `${inr(shipping.fee)} shipping below ${inr(shipping.freeAbove)} · Free shipping at ${inr(shipping.freeAbove)} and above`;
+export const shippingCopy = (shipping) => (Number(shipping.fee) === 0
+  ? "Free shipping on every order"
+  : `${inr(shipping.fee)} shipping below ${inr(shipping.freeAbove)} · Free shipping at ${inr(shipping.freeAbove)} and above`);
+
+// Phones: once an item is in the bag, the product button goes straight to checkout
+export const isPhone = () => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches;
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
 // Images uploaded from Admin live on the API host (/uploads/…); bundled assets (/Products/…) are served by the site itself.

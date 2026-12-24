@@ -7,7 +7,7 @@ import { useCart } from "../context/CartContext";
 import useCatalog from "../hooks/useCatalog";
 import { playAddToCartAnimation } from "../utils/cartAnimation";
 import { PENDING_RETURNS } from "../shop/content";
-import { inr, imgSrc, shippingCopy, getProduct, getBundle, bundleLine, liveBundlePrice, bundleThumbImage, bundleItems, bundleInStock, productInStock } from "../shop/shopUtils";
+import { inr, isPhone, imgSrc, shippingCopy, getProduct, getBundle, bundleLine, liveBundlePrice, bundleThumbImage, bundleItems, bundleInStock, productInStock } from "../shop/shopUtils";
 import { RETURNS_POLICY_LIVE } from "../shop/storeFlags";
 import { addToCartEvent, bundleView, metaId } from "../utils/analytics";
 import Seo, { siteOrigin, clipDesc, productMeta } from "../components/Seo";
@@ -205,7 +205,7 @@ function BundleDetailInner({ slug }) {
       {toast && (
         <div className={styles.toast} role="status">
           <span>✓ Added “{bundle.name}” to your cart</span>
-          <button className={styles.toastLink} onClick={() => navigate("/cart")}>View Cart ({itemCount}) →</button>
+          <button className={styles.toastLink} onClick={() => (isPhone() && inCart ? buyNow() : navigate("/cart"))}>{isPhone() && inCart ? "Checkout →" : `View Cart (${itemCount}) →`}</button>
         </div>
       )}
 
@@ -488,7 +488,7 @@ function BundleDetailInner({ slug }) {
                 <button
                   className={`${styles.addToCartBtn} ${inCart ? styles.addedBtn : ""}`}
                   disabled={!ready}
-                  onClick={(e) => (inCart ? navigate("/cart") : add(e))}
+                  onClick={(e) => (!inCart ? add(e) : isPhone() ? buyNow() : navigate("/cart"))}
                 >
                   <span data-label style={{ display: "inline-block" }}>
                     {!avail?.available
@@ -496,7 +496,7 @@ function BundleDetailInner({ slug }) {
                       : missing.length
                         ? `Select ${missing[0]}`
                         : inCart
-                          ? "✓ In Cart · View Cart →"
+                          ? isPhone() ? "Proceed to Checkout →" : "✓ In Cart · View Cart →"
                           : "Add to Cart +"}
                   </span>
                 </button>
@@ -600,12 +600,12 @@ function BundleDetailInner({ slug }) {
             disabled={!avail?.available}
             onClick={(e) => {
               if (!avail?.available) return;
-              if (inCart) navigate("/cart");
+              if (inCart) buyNow();
               else if (ready) add(e);
               else document.querySelector(`.${shop.selBlock}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
             }}
           >
-            {inCart ? "View Bag →" : ready ? "Add to Bag +" : `Select ${needN - bracelets.length} more`}
+            {inCart ? "Proceed to Checkout →" : ready ? "Add to Bag +" : `Select ${needN - bracelets.length} more`}
           </button>
         </div>
       )}

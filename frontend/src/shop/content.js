@@ -42,7 +42,7 @@ export function faqsFor(p, catalog) {
     f("Is the bracelet adjustable?", "It is strung on a flexible elastic stretch cord for convenient wear. A numerical fit range will be added once measurements are available.");
   }
   if (p.pack) f("What is included?", p.pack);
-  f("When is shipping free?", `Cart value ₹${ship.freeAbove} and above. Below that, shipping is ₹${ship.fee}.`);
+  f("When is shipping free?", ship.fee ? `Cart value ₹${ship.freeAbove} and above. Below that, shipping is ₹${ship.fee}.` : "Shipping is free on every order.");
   (p.faqs || []).forEach((x) => f(x.q, x.a)); // product-specific FAQs managed in Admin
   return out;
 }
